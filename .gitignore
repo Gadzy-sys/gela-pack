@@ -6,3 +6,7 @@ Thumbs.db
 
 dist/
 !.env.example
+
+# SQL local con datos de cuentas
+supabase/*private*.sql
+supabase/*privad*.sql
