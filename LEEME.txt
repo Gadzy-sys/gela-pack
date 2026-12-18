@@ -1,0 +1,8 @@
+GELA PACK | Maqueta interactiva, revisión 3
+Abre index.html con Chrome. No requiere internet.
+El archivo HTML independiente incluye diseño, JavaScript e imágenes integrados.
+Todos los datos son de prueba; puedes registrar categorías, proveedores, compras, ventas y movimientos y ver cómo se actualiza el inventario. Los cambios se conservan únicamente mientras la página esté abierta y se reinician al recargar. No es un sistema conectado a una base de datos ni listo para uso comercial real.
+La unidad de inventario es el paquete vendible. Si un fardo contiene 100 paquetes y se venden 2, quedan 98 paquetes. Las unidades físicas dentro de cada paquete son una característica del producto.
+Las compras suman la cantidad total de paquetes y actualizan el costo por paquete al último costo de adquisición (criterio ilustrativo). Las ventas permiten agrupar múltiples productos, elegir método de pago y registrar el importe final tras descuento; los precios de una venta registrada quedan asociados a esa operación.
+Los movimientos de compras y ventas son automáticos; el formulario de movimiento permite ajustes manuales sin duplicar las operaciones.
+Se preservó el diseño horizontal y las ilustraciones de la revisión anterior.

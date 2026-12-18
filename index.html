@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#055bab">
+<title>Gela Pack · Gestión</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="layout">
+<header class="topbar"><div class="topbar-inner"><a class="brand" href="#inicio" aria-label="Gela Pack, inicio"><span class="brand-mark"><img src="assets/logo.webp" alt=""></span><span class="brand-name">Gela<span>Pack</span></span></a><div class="demo"><i data-icon="eye"></i> <span>Datos de ejemplo</span></div><nav class="main-nav" aria-label="Menú principal"><a href="#inicio" data-page="inicio" class="nav-link active" aria-label="Inicio"><span class="nav-circle"><i data-icon="home"></i></span><span class="nav-text">Inicio</span></a>
+<a href="#inventario" data-page="inventario" class="nav-link" aria-label="Inventario"><span class="nav-circle"><i data-icon="box"></i></span><span class="nav-text">Inventario</span></a>
+<a href="#compras" data-page="compras" class="nav-link" aria-label="Compras"><span class="nav-circle"><i data-icon="bag"></i></span><span class="nav-text">Compras</span></a>
+<a href="#ventas" data-page="ventas" class="nav-link" aria-label="Ventas"><span class="nav-circle"><i data-icon="cart"></i></span><span class="nav-text">Ventas</span></a>
+<a href="#movimientos" data-page="movimientos" class="nav-link" aria-label="Movimientos"><span class="nav-circle"><i data-icon="transfer"></i></span><span class="nav-text">Movim.</span></a>
+<a href="#costos" data-page="costos" class="nav-link" aria-label="Costos y precios"><span class="nav-circle"><i data-icon="wallet"></i></span><span class="nav-text">Costos</span></a>
+<a href="#reportes" data-page="reportes" class="nav-link" aria-label="Reportes"><span class="nav-circle"><i data-icon="chart"></i></span><span class="nav-text">Reportes</span></a></nav></div></header>
+  <div class="workspace">
+    <main id="main" tabindex="-1">
+      <section id="inicio" class="page">
+        <section class="welcome">
+          <div class="welcome-copy"><div class="date"><i data-icon="calendar"></i> 17 de diciembre de 2026</div><h1>Panel general</h1><p>Organiza tus productos, compras y ventas desde tu espacio de trabajo.</p><a class="primary" href="#inventario">Ver inventario</a></div>
+          <figure class="hero-art"><img src="assets/inicio.webp" alt="Dos colaboradores organizan vasos, platos y empaques"></figure>
+        </section>
+        <div class="section-title"><h2>Resumen de hoy</h2><span>Ejemplo ilustrativo</span></div>
+        <div class="metrics" id="home-metrics">
+          <article class="metric"><span class="metric-icon"><i data-icon="box"></i></span><span class="metric-label">Productos registrados</span><strong>128</strong><small>En el catálogo</small></article>
+          <article class="metric"><span class="metric-icon turquoise"><i data-icon="cart"></i></span><span class="metric-label">Ventas de hoy</span><strong>S/ 850.00</strong><small>12 operaciones</small></article>
+          <article class="metric"><span class="metric-icon pale"><i data-icon="bag"></i></span><span class="metric-label">Compras de hoy</span><strong>S/ 420.00</strong><small>3 operaciones</small></article>
+          <article class="metric"><span class="metric-icon amber"><i data-icon="alert"></i></span><span class="metric-label">Stock bajo</span><strong>6</strong><small>Productos por reponer</small></article>
+        </div>
+        <section class="panel activity"><div class="panel-head"><h2>Movimientos recientes</h2><a href="#movimientos" class="text-link">Ver todos</a></div><div class="table-wrap"><table><thead><tr><th>Producto</th><th>Tipo</th><th>Cantidad</th><th>Fecha</th></tr></thead><tbody id="recent-movements"><tr><td>Vasos descartables 12 oz</td><td><span class="tag in">Entrada</span></td><td>+100</td><td>17 dic.</td></tr><tr><td>Envases con tapa 750 ml</td><td><span class="tag out">Salida</span></td><td>−24</td><td>17 dic.</td></tr><tr><td>Platos descartables N.º 7</td><td><span class="tag out">Salida</span></td><td>−50</td><td>16 dic.</td></tr></tbody></table></div></section>
+      </section>
+      <section id="module" class="page" hidden><div class="page-heading"><div class="heading-copy"><h1 id="module-title"></h1><p id="module-desc"></p><div class="action-group"><button id="module-action" class="primary" type="button"><i data-icon="plus"></i><span></span></button><button id="module-secondary" class="secondary" type="button" hidden><i data-icon="plus"></i><span></span></button></div></div><figure class="module-art"><img id="module-image" alt="" src="assets/inventario.webp"></figure></div><div id="module-metrics" class="metrics module-metrics"></div><section class="panel"><div id="module-tabs" class="tabs" hidden></div><div class="panel-head module-head"><h2 id="table-title"></h2><label class="search"><i data-icon="search"></i><input id="search" aria-label="Buscar en la lista" placeholder="Buscar en la lista" type="search"></label></div><div id="module-filters" class="filters" hidden></div><div class="table-wrap"><table id="module-table"></table></div><div id="empty" class="empty" hidden>No hay resultados para esta búsqueda.</div><div class="table-foot">Datos de prueba · Las operaciones simuladas duran hasta recargar la página.</div></section><section id="preview-note" class="notice"><i data-icon="info"></i><p>Maqueta interactiva: permite probar los registros, cálculos y filtros con datos ficticios. No usa una base de datos.</p></section></section>
+      <footer>Gela Pack · Maqueta interactiva v3</footer>
+    </main>
+  </div>
+</div>
+<dialog id="dialog" aria-labelledby="dialog-title"><form id="dialog-form"><div class="dialog-head"><h2 id="dialog-title"></h2><button aria-label="Cerrar" class="icon-btn" type="button" id="close-dialog"><i data-icon="close"></i></button></div><p class="dialog-info">Prueba los registros con datos de ejemplo.</p><div id="fields" class="fields"></div><div class="dialog-footer"><button type="button" id="cancel-dialog" class="secondary">Cancelar</button><button class="primary" type="submit" id="save-dialog">Guardar</button></div></form></dialog>
+<div id="toast" class="toast" role="status" hidden></div>
+<script src="app.js"></script>
+</body></html>

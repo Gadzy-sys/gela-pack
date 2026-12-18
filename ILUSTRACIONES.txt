@@ -1,0 +1,22 @@
+Ilustraciones generadas con la herramienta integrada de generación de imágenes. Se usó la imagen original del equipo de Gela Pack como referencia y se preservó la transparencia real en los archivos WebP del proyecto.
+
+Prompt común:
+Asset for Gela Pack business dashboard. The supplied image is the character and style reference. Create a restrained, simple, hand-inked cartoon spot illustration, dark navy rounded lines, white opaque fills inside the figures, royal blue and cyan clothing accents, exactly the same recognizable two adult shop workers (woman with dark bun and cyan scarf and man with cyan cap). Use a genuinely transparent background with no rectangle, backdrop, scene color, border, floor, shadow, poster shape, or decorative sparkles. All characters and relevant props contained in a balanced isolated composition, no cropped hands or heads. No text, no letters, no numbers, no gradients, no dimensional rendering. Strong simple expressive line art like a human-drawn brand illustration. Wide horizontal 3:2 scene.
+
+Prompts específicos:
+inicio: Edit target: preserve the original two workers, their arrangement, poses, faces, clothing and white packaging objects. Remove only the pale turquoise background and decorative sparkles and remove the long horizontal countertop baseline outside the objects. Preserve all interior white and cyan fills. Real alpha transparency outside the characters and objects, clean edges.
+inventario: New scene: woman in blue apron counts a small stack of disposable cups while checking a clipboard; one stack of trays and a small open packaging carton next to her, a simple compact composition featuring primarily the woman.
+compras: New scene: the man with cyan cap receives an open shipping carton containing stacked disposable cups from the woman, who holds a small order clipboard; friendly ordinary business purchasing scene.
+ventas: New scene: the woman in blue apron smiling and handing a white takeaway paper bag to a customer with the cyan cap; small stack of takeaway containers beside them.
+movimientos: New scene: the man with cyan cap transfers a small packaging carton from one stack of white cartons to another as the woman checks the movement on a clipboard; lively simple poses.
+costos: New scene: the woman with cyan scarf and blue apron sits with a small calculator, a cup and a price tag on the desk, carefully reviewing costs; no readable text or digits.
+reportes: New scene: the same man and woman review a simple paper chart with unlabeled rising blue bars while standing side by side, happy but understated. No readable text or digits.
+
+Revisión de personajes: compras, ventas y costos se regeneraron con otra composición y personajes diferentes.
+
+Prompt común para la revisión:
+Original business dashboard spot illustration for Gela Pack, with a genuinely transparent background, no rectangle, no backdrop, no shadow. Use the reference ONLY for the visual language: simple expressive hand-drawn cartoon, thick rounded dark navy ink contours, white opaque interior, royal blue and turquoise accents, plain flat fills, compact 3:2 composition. IMPORTANT do not use the woman with bun and scarf or the man wearing a cap from the reference. Create clearly DIFFERENT adult characters with distinct silhouettes, faces, hair, age and clothing. No text, no logos, no decorative sparkles. Clean alpha background, no colored frame.
+
+compras: An older stock supplier with a small mustache, short wavy hair, a white collared shirt and blue vest hands a box of stacked disposable takeout cups to a younger shop worker with short curly hair, turquoise shirt and no hat. Focus on ordinary receipt of merchandise.
+ventas: A friendly youthful shop assistant with round spectacles and short curly hair, wearing a simple royal blue shirt, presents a white takeaway bag to an older female customer with a short bob hairstyle, white blouse, no scarf. A few takeout containers sit nearby. Everyday purchase scene.
+costos: A single middle-aged business owner with round glasses, swept-back short hair and a simple royal blue cardigan, reviewing costs with a compact calculator, one disposable takeaway cup, and a price tag. Focus on just this one new character, not the reference people.

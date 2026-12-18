@@ -1,0 +1,11 @@
+{
+  "name": "gela-pack",
+  "version": "3.0.0",
+  "private": true,
+  "description": "Gela Pack - sistema de inventario, compras y ventas",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "node server.mjs",
+    "start": "node server.mjs"
+  }
+}
