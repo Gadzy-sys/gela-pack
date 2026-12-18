@@ -1,4 +1,4 @@
-import { reference, purchaseLine } from "./sheets.js";
+import { reference, purchaseLine, costBreakdown } from "./sheets.js";
 import Decimal from "decimal.js";
 import { grossProfit } from "./reports.js";
 let profile = null;
@@ -602,7 +602,7 @@ const modules = {
   },
   costos: {
     title: "Costos y precios",
-    desc: "Consulta el costo por paquete y los precios de venta de los productos.",
+    desc: "Compara el costo por paquete de la plancha con el promedio registrado en inventario.",
     action: "Vista de costo",
     table: "Detalle de costos",
   },
@@ -832,7 +832,7 @@ function updateMetrics() {
             )
             .toFixed(2),
         "wallet",
-        "Al costo registrado",
+        "Al costo promedio por paquete",
       ],
       [
         "Productos con costo",
@@ -1045,7 +1045,7 @@ function renderTable() {
       "Categoría",
       "Paquetes por plancha",
       "Stock (paquetes)",
-      "Costo/paq.",
+      "Promedio/paq.",
       "Precio/paq.",
       "Estado",
       "Acciones",
@@ -1189,29 +1189,39 @@ function renderTable() {
         dateText(x.date),
       ]);
   } else if (active === "costos") {
+    const inventory = tab === "average";
+    heading = inventory
+      ? "Rentabilidad al costo promedio"
+      : "Rentabilidad según la plancha";
     cols = [
       "Producto",
-      "Costo por paquete",
-      "Precio de venta",
-      "Ganancia por paquete",
-      "Margen bruto",
-      "Referencia por plancha",
+      ...(inventory
+        ? ["Stock", "Promedio/paq."]
+        : ["Plancha", "Paq./plancha", "Costo/paq."]),
+      "Venta/paq.",
+      "Ganancia/paq.",
+      "Margen",
     ];
     rows = products
       .filter(
         (x) =>
           !x.archived && queryMatch([x.name, cat(x.cat).name, money(x.price)]),
       )
-      .map((x) => [
-        { label: x.name, action: () => costForm(x.id) },
-        money(x.cost),
-        money(x.price),
-        money(x.price - x.cost),
-        x.price
-          ? (((x.price - x.cost) * 100) / x.price).toFixed(2) + " %"
-          : "—",
-        x.sheet == null ? "—" : money(x.sheet),
-      ]);
+      .map((x) => {
+        const { average, sheet, check } = costBreakdown(x);
+        const basis = inventory ? average : sheet;
+        const label = x.name + (check ? " · Revisar promedio" : "");
+        return [
+          { label, action: () => costForm(x.id) },
+          ...(inventory
+            ? [x.stock]
+            : [sheet ? money(x.sheet) : "—", x.packages ?? "—"]),
+          basis ? "S/ " + new Decimal(basis.cost).toFixed(2) : "Sin referencia",
+          money(x.price),
+          basis ? "S/ " + basis.profit : "—",
+          basis?.margin ?? "—",
+        ];
+      });
   } else {
     const range = reportRange || {
       start: today().slice(0, 7) + "-01",
@@ -1243,17 +1253,22 @@ function renderTable() {
 function renderTabs() {
   const tabs = $("#module-tabs");
   const items =
-    active === "inventario"
+    active === "costos"
       ? [
-          ["main", "Productos"],
-          ["categories", "Categorías"],
+          ["main", "Por plancha"],
+          ["average", "Promedio de inventario"],
         ]
-      : active === "compras"
+      : active === "inventario"
         ? [
-            ["main", "Compras"],
-            ["suppliers", "Proveedores"],
+            ["main", "Productos"],
+            ["categories", "Categorías"],
           ]
-        : [];
+        : active === "compras"
+          ? [
+              ["main", "Compras"],
+              ["suppliers", "Proveedores"],
+            ]
+          : [];
   tabs.hidden = !items.length;
   tabs.innerHTML = items
     .map(
@@ -1665,12 +1680,40 @@ function costForm(id) {
         "number",
         'min="0" step="0.01" required',
       ) +
-      '<p class="sheet-alert" id="price-alert" hidden>El precio de venta es inferior al costo promedio.</p><div id="legacy" class="form-section"></div>' +
+      '<div id="cost-comparison" class="form-section"></div><p class="sheet-alert" id="price-alert" hidden>El precio de venta es inferior al costo promedio.</p><div id="legacy" class="form-section"></div>' +
       error,
     "Guardar precios",
   );
   const p = $("#cost-product");
   const warn = () => {
+    const box = $("#cost-comparison");
+    box.replaceChildren();
+    const x = product(p.value);
+    if (x && val("cost-price") && $("#cost-price").checkValidity()) {
+      const { average, sheet, check } = costBreakdown(x, val("cost-price"));
+      box.innerHTML =
+        (sheet
+          ? detailRow(
+              "Plancha de " + x.packages + " paquetes",
+              money(x.sheet),
+            ) +
+            detailRow(
+              "Referencia por paquete",
+              "S/ " + new Decimal(sheet.cost).toFixed(2),
+            ) +
+            detailRow(
+              "Ganancia según plancha",
+              "S/ " + sheet.profit + " · " + sheet.margin,
+            )
+          : "") +
+        detailRow(
+          "Ganancia según promedio",
+          "S/ " + average.profit + " · " + average.margin,
+        ) +
+        (check
+          ? '<p class="sheet-alert">El promedio de un paquete coincide con el costo de toda la plancha. Revisa el costo inicial y las compras antes de fijar el precio. Cambiar el precio no corrige el promedio.</p>'
+          : "");
+    }
     $("#price-alert").hidden =
       !p.value ||
       !val("cost-price") ||

@@ -47,3 +47,17 @@ export function purchaseLine({ sheets, packages, sheet, loose, loose_total }) {
     loose_total: loose ? loose_total : 0,
   };
 }
+
+export function costBreakdown(p, price = p.price) {
+  const average = reference(1, p.cost, price);
+  const sheet =
+    Number.isInteger(p.packages) && p.packages > 0 && p.sheet != null
+      ? reference(p.packages, p.sheet, price)
+      : null;
+  const check =
+    !!sheet &&
+    p.packages > 1 &&
+    new D(p.cost).gt(0) &&
+    new D(p.cost).eq(p.sheet);
+  return { average, sheet, check };
+}

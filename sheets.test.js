@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { reference, purchaseLine } from "./sheets.js";
+import { reference, purchaseLine, costBreakdown } from "./sheets.js";
 test("Plancha de 29, precio 4 y stock independiente de 9", () => {
   assert.deepEqual(reference(10, 29, 4, 9), {
     cost: "2.900000",
@@ -54,4 +54,22 @@ test("Rechaza negativos, paquetes fraccionarios y divisor cero", () => {
         ...patch,
       }),
     );
+});
+
+test("Plancha y promedio se evalúan por separado, sin dividir dos veces", () => {
+  for (const [cost, margin, profit, stored] of [
+    [23, "8.00 %", "0.20", "-820.00 %"],
+    [24, "4.00 %", "0.10", "-860.00 %"],
+  ]) {
+    const p = { price: 2.5, packages: 10, sheet: cost, cost };
+    const { average, sheet, check } = costBreakdown(p);
+    assert.equal(average.margin, stored);
+    assert.equal(sheet.margin, margin);
+    assert.equal(sheet.profit, profit);
+    assert.ok(check);
+    const valid = costBreakdown({ ...p, cost: "2.350000" });
+    assert.equal(valid.average.margin, "6.00 %");
+    assert.equal(valid.check, false);
+    assert.equal(costBreakdown({ ...p, packages: null }).sheet, null);
+  }
 });

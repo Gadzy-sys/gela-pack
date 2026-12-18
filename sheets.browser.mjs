@@ -37,7 +37,18 @@ try {
         { id: 1, name: "Vasos" },
         { id: 2, name: "Otros" },
       ],
-      gp_products: [p, { ...p, id: 2, name: "Vendido", category_id: 2 }],
+      gp_products: [
+        p,
+        {
+          ...p,
+          id: 2,
+          name: "Vendido",
+          category_id: 2,
+          cost: 23,
+          sheet_cost: 23,
+          price: 2.5,
+        },
+      ],
       gp_sale_items: [
         {
           id: 1,
@@ -135,6 +146,19 @@ try {
     await click("#save-dialog");
     await $("#dialog").waitFor({ state: "hidden" });
     assert.equal(calls.gp_batch.p_lines[0].total, 93);
+    await click('[data-page="costos"]');
+    await $('[data-tab="average"]').waitFor();
+    const row = $("#module-table tbody tr").nth(1);
+    assert.match(await row.innerText(), /8.00 %/);
+    await row.locator("button").click();
+    assert.match(
+      await $("#cost-comparison").innerText(),
+      /Revisa el costo inicial/,
+    );
+    await fit();
+    await click("#cancel-dialog");
+    await click('[data-tab="average"]');
+    assert.match(await row.innerText(), /-820.00 %/);
     assert.deepEqual(errors, []);
     console.log(
       width +
