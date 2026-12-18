@@ -1,3 +1,99 @@
+import Decimal from "decimal.js";
+import { grossProfit } from "./reports.js";
+let profile = null;
+function permissions(next) {
+  profile = next;
+  const seller = profile?.role === "seller";
+  for (const link of document.querySelectorAll(".nav-link"))
+    link.hidden = seller && link.dataset.page !== "ventas";
+  for (const id of [
+    "home-metrics",
+    "recent-movements",
+    "module-metrics",
+    "module-table",
+    "module-filters",
+    "module-tabs",
+  ])
+    $("#" + id).replaceChildren();
+  $(".table-foot").replaceChildren();
+  if (!profile) {
+    $("#access")?.remove();
+    editTarget = reverseTarget = null;
+    search.value = "";
+  }
+}
+function manageDiscounts() {
+  openForm(
+    "access",
+    "Vendedores y descuentos",
+    '<label>Acción<select id="access-action"><option value="approval">Autorizar una venta</option><option value="assign">Asignar vendedor o modificar límite</option></select></label>' +
+      '<label id="approval-box">Solicitud del vendedor<textarea id="approval" rows="5"></textarea></label>' +
+      '<div id="assign-box" hidden>' +
+      input("seller-id", "UUID de Supabase Auth") +
+      input(
+        "limit",
+        "Descuento máximo (%)",
+        "number",
+        'min="0" max="100" step="0.01" value="0"',
+      ) +
+      "</div>" +
+      error,
+    "Revisar",
+  );
+  $("#access-action").onchange = () => {
+    $("#assign-box").hidden = val("access-action") !== "assign";
+    $("#approval-box").hidden = !$("#assign-box").hidden;
+  };
+}
+async function authorize() {
+  if (val("access-action") === "assign") {
+    if (!val("seller-id") || !val("limit"))
+      throw Error("Completa el UUID y límite");
+    if (
+      !confirm(
+        "¿Dar acceso de venta a " +
+          val("seller-id") +
+          " con límite de " +
+          num("limit") +
+          " %?",
+      )
+    )
+      return false;
+    await db.assign(val("seller-id"), num("limit"));
+  } else {
+    const r = JSON.parse(val("approval"));
+    if (!/^[a-f0-9-]{36}$/i.test(r.p_user) || !Array.isArray(r.p_items))
+      throw Error("Solicitud inválida");
+    const list = r.p_items.map(
+      (i) => product(i.product_id).name + " × " + Number(i.quantity),
+    );
+    const total = round(
+      sum(r.p_items, (i) => product(i.product_id).price * Number(i.quantity)),
+    );
+    if (total !== r.p_total || !Number.isFinite(r.p_charged))
+      throw Error("Precios o solicitud no válidos");
+    if (
+      !confirm(
+        [
+          "Vendedor " + r.p_user,
+          ...list,
+          "Total " + money(total),
+          "Cobrar " + money(r.p_charged),
+          "¿Autorizar por 15 minutos?",
+        ].join("\n"),
+      )
+    )
+      return false;
+    await db.approve({
+      p_user: r.p_user,
+      p_request: r.p_request,
+      p_total: total,
+      p_charged: r.p_charged,
+      p_items: r.p_items,
+    });
+  }
+  return true;
+}
 import { summarize } from "./reports.js";
 import "./supabase/config.js";
 import { createClient } from "@supabase/supabase-js";
@@ -364,7 +460,7 @@ function profitText(value) {
 function reportMetrics() {
   const rows = periodReport(),
     revenue = sum(rows, (d) => d.revenue),
-    profit = round(revenue - sum(rows, (d) => d.cost));
+    profit = grossProfit(rows);
   return [
     [
       "Ventas cobradas",
@@ -393,6 +489,26 @@ const daily = () => {
   };
 };
 function updateMetrics() {
+  if (profile?.role === "seller") {
+    metrics(
+      [
+        [
+          "Productos disponibles",
+          products.filter((p) => p.stock > 0).length,
+          "box",
+          "En stock",
+        ],
+        [
+          "Descuento máximo",
+          profile.limit + " %",
+          "cart",
+          "Sin autorización adicional",
+        ],
+      ],
+      "#module-metrics",
+    );
+    return;
+  }
   const { p, s, m } = daily(),
     low = products.filter((x) => x.active && x.stock <= x.min).length,
     incoming = sum(
@@ -466,7 +582,13 @@ function updateMetrics() {
     costos: [
       [
         "Valor de inventario",
-        money(sum(products, (x) => x.stock * x.cost)),
+        "S/ " +
+          products
+            .reduce(
+              (n, x) => n.plus(new Decimal(x.cost).times(x.stock)),
+              new Decimal(0),
+            )
+            .toFixed(2),
         "wallet",
         "Al costo registrado",
       ],
@@ -641,7 +763,13 @@ function renderTable() {
   let cols,
     rows,
     heading = modules[active].table;
-  if (active === "inventario" && tab === "categories") {
+  if (profile?.role === "seller") {
+    heading = "Productos para venta";
+    cols = ["Producto", "Categoría", "Unidades por paquete", "Stock", "Precio"];
+    rows = products
+      .filter((p) => queryMatch([p.name, cat(p.cat).name]))
+      .map((p) => [p.name, cat(p.cat).name, p.pack, p.stock, money(p.price)]);
+  } else if (active === "inventario" && tab === "categories") {
     heading = "Categorías registradas";
     cols = ["Categoría", "Productos"];
     rows = cats
@@ -667,7 +795,7 @@ function renderTable() {
         cat(x.cat).name,
         x.pack + " unidades",
         String(x.stock),
-        money(x.cost),
+        "S/ " + new Decimal(x.cost).toFixed(6),
         money(x.price),
         !x.active
           ? "Inactivo"
@@ -741,7 +869,9 @@ function renderTable() {
           action: () => saleDetail(x),
         },
         x.client || "Cliente no registrado",
-        x.items.map((y) => y.name + " × " + y.qty).join(", "),
+        x.items
+          .map((y) => y.name + " × " + y.qty + " (" + y.pack + " uds./paq.)")
+          .join(", "),
         money(x.charged),
         x.payment,
         dateText(x.date),
@@ -800,13 +930,13 @@ function renderTable() {
       .filter((x) => queryMatch([x.name, cat(x.cat).name, money(x.price)]))
       .map((x) => [
         { label: x.name, action: () => costForm(x.id) },
-        money(x.cost),
+        "S/ " + new Decimal(x.cost).toFixed(6),
         money(x.price),
         money(x.price - x.cost),
         x.price
           ? (((x.price - x.cost) * 100) / x.price).toFixed(2) + " %"
           : "—",
-        "S/ " + (x.cost / x.pack).toFixed(4),
+        "S/ " + (x.cost / x.pack).toFixed(6),
       ]);
   } else {
     const range = reportRange || {
@@ -830,7 +960,7 @@ function renderTable() {
         money(d.discount),
         money(d.spent),
         String(d.qty),
-        profitText(d.revenue - d.cost),
+        profitText(grossProfit([d])),
       ]);
   }
   $("#table-title").textContent = heading;
@@ -888,6 +1018,16 @@ function setPlaceholder() {
 function route() {
   const key = location.hash.slice(1);
   active = Object.hasOwn(modules, key) ? key : "inicio";
+  if (profile?.role === "seller") active = "ventas";
+  $("#access")?.remove();
+  if (active === "ventas" && profile?.role === "admin") {
+    const b = document.createElement("button");
+    b.id = "access";
+    b.className = "secondary";
+    b.textContent = "Vendedores y descuentos";
+    b.onclick = manageDiscounts;
+    $("#module-action").after(b);
+  }
   tab = "main";
   $("#inicio").hidden = active !== "inicio";
   $("#module").hidden = active === "inicio";
@@ -1031,7 +1171,7 @@ function productForm() {
         "p-cost",
         "Costo por paquete (S/)",
         "number",
-        'min="0" step="0.01" required',
+        'min="0" step="0.000001" required',
       ) +
       input(
         "p-price",
@@ -1330,7 +1470,7 @@ function costForm(id) {
         "cost-cost",
         "Costo por paquete (S/)",
         "number",
-        'min="0" step="0.01" required',
+        'min="0" step="0.000001" required',
       ) +
       input(
         "cost-price",
@@ -1391,7 +1531,12 @@ function saleDetail(x) {
       detailRow("Fecha", dateText(x.date)) +
       '<div class="form-section">' +
       x.items
-        .map((y) => detailRow(y.name + " × " + y.qty, money(y.qty * y.price)))
+        .map((y) =>
+          detailRow(
+            y.name + " × " + y.qty + " (" + y.pack + " uds./paq.)",
+            money(y.qty * y.price),
+          ),
+        )
         .join("") +
       "</div>" +
       detailRow("Total", money(x.total)) +
@@ -1399,7 +1544,12 @@ function saleDetail(x) {
       detailRow("Total cobrado", money(x.charged)) +
       detailRow("Método de pago", x.payment) +
       (x.reversal
-        ? detailRow(x.reversal.kind, x.reversal.reason)
+        ? detailRow(x.reversal.kind, x.reversal.reason) +
+          detailRow("Responsable", x.reversal.actor) +
+          detailRow(
+            "Fecha de reversión",
+            new Date(x.reversal.created_at).toLocaleString("es-PE"),
+          )
         : '<button type="button" class="secondary" id="reverse">Anular o devolver venta</button>'),
     "",
     true,
@@ -1471,6 +1621,11 @@ connect(
     cartTotal,
     renderTabs,
     renderTable,
+    permissions,
+    authorize,
+    get profile() {
+      return profile;
+    },
     get movements() {
       return movements;
     },

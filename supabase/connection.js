@@ -20,7 +20,8 @@ export async function connect(ui, createGelaData, createClient) {
     renderTabs,
     renderTable,
   } = ui;
-  let db,
+  let account = null,
+    db,
     epoch = 0;
   const gate = $("#connection-gate"),
     status = $("#connection-status"),
@@ -33,7 +34,9 @@ export async function connect(ui, createGelaData, createClient) {
       window.GELA_SUPABASE.publishableKey,
   };
   const clear = () => {
+    account = null;
     epoch++;
+    ui.permissions(null);
     db?.reset();
     ui.lines = [];
     fields.replaceChildren();
@@ -118,6 +121,7 @@ export async function connect(ui, createGelaData, createClient) {
       db.reset();
       throw Error("Sesión modificada");
     }
+    ui.permissions(data.profile);
     replace(cats, data.categories);
     replace(products, data.products);
     replace(suppliers, data.suppliers);
@@ -137,6 +141,7 @@ export async function connect(ui, createGelaData, createClient) {
         );
         return;
       }
+      account = data.session.user.id;
       await sync();
       unblock();
     } catch (e) {
@@ -177,7 +182,12 @@ export async function connect(ui, createGelaData, createClient) {
     clear();
     block("Sesión cerrada.", true);
   };
-  client.auth.onAuthStateChange((event) => {
+  client.auth.onAuthStateChange((event, session) => {
+    if (event === "SIGNED_IN" && account && account !== session?.user.id) {
+      clear();
+      block("Cambió la cuenta. Vuelve a consultar.", false, true);
+      return;
+    }
     if (event === "SIGNED_OUT") {
       clear();
       block("Sesión cerrada. Inicia sesión nuevamente.", true);
@@ -232,7 +242,7 @@ export async function connect(ui, createGelaData, createClient) {
             pack: num("p-pack"),
             stock: num("p-stock"),
             min: num("p-min"),
-            cost: num("p-cost"),
+            cost: val("p-cost"),
             price: num("p-price"),
           });
           break;
@@ -297,6 +307,28 @@ export async function connect(ui, createGelaData, createClient) {
             )
           )
             return;
+          if (
+            ui.profile.role === "seller" &&
+            Math.round((total - charged) * 100) * 10000 >
+              Math.round(total * 100) * Math.round(ui.profile.limit * 100)
+          ) {
+            if (!$("#request-data")) {
+              fields.insertAdjacentHTML(
+                "beforeend",
+                '<label>Envía esta solicitud al administrador. Mantén abierta la venta y vuelve a registrar tras la aprobación.<textarea readonly id="request-data"></textarea></label>',
+              );
+            }
+            $("#request-data").value = JSON.stringify({
+              p_user: ui.profile.id,
+              p_request: requestId,
+              p_items: ui.cart.map((x) => ({
+                product_id: x.product,
+                quantity: x.qty,
+              })),
+              p_total: total,
+              p_charged: charged,
+            });
+          }
           await db.sale(
             {
               client: val("sale-client") || null,
@@ -309,6 +341,9 @@ export async function connect(ui, createGelaData, createClient) {
           );
           break;
         }
+        case "access":
+          if (!(await ui.authorize())) return;
+          break;
         case "movement":
           await db.movement(
             {
@@ -326,7 +361,7 @@ export async function connect(ui, createGelaData, createClient) {
         case "cost":
           await db.prices(
             num("cost-product"),
-            num("cost-cost"),
+            val("cost-cost"),
             num("cost-price"),
           );
           break;

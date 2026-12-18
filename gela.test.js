@@ -27,12 +27,12 @@ test("Migración, compras, permisos, ventas y reversión", async () => {
     );
     await run(read("supabase/004.sql"));
     await run(
-      `insert into gp_sellers values('${seller}','${owner}'); set role authenticated;select gp_create_product(1,'Q',1,0,2,1,5)`,
+      `set role authenticated;select gp_assign('${seller}',20);select gp_create_product(1,'Q',1,0,2,1,5)`,
     );
     const batch = `select gp_batch(1,current_date,'${crypto.randomUUID()}','[{"product":1,"qty":10,"total":40},{"product":2,"qty":3,"total":6}]')`;
     await run(batch);
     await run(batch);
-    assert.deepEqual(await stock(), { stock: 20, cost: "3.00" });
+    assert.deepEqual(await stock(), { stock: 20, cost: "3.000000" });
     await assert.rejects(
       run(
         batch
@@ -52,7 +52,12 @@ test("Migración, compras, permisos, ventas y reversión", async () => {
     );
     await run(sale);
     await run(sale);
-    assert.equal((await stock()).stock, 18);
+    assert.equal(await stock(), undefined);
+    assert.equal(
+      (await db.query("select stock from gp_catalog() where id=1")).rows[0]
+        .stock,
+      18,
+    );
     await assert.rejects(run("select gp_reverse(1,'Anulación','error')"));
     await run(
       `set app.uid='${owner}';select gp_reverse(1,'Devolución','error')`,
@@ -93,6 +98,7 @@ test("Inicio, navegación y calculadora", async () => {
     globalThis[k] = window[k];
   globalThis.BroadcastChannel = undefined;
   const tables = {
+    gp_profile: { role: "admin" },
     gp_products: [
       {
         id: 1,
@@ -188,6 +194,42 @@ test("Inicio, navegación y calculadora", async () => {
     }
     $("#close-dialog").click();
   }
+
+  location.hash = "ventas";
+  window.dispatchEvent(new window.Event("hashchange"));
+  $("#access").click();
+  assert.ok($("#approval"));
+  $("#close-dialog").click();
+  tables.gp_profile = { role: "seller", limit: 5, id: crypto.randomUUID() };
+  tables.gp_catalog = [{ ...tables.gp_products[0], category: "Vasos" }];
+  const seen = [];
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    seen.push(new URL(url.url || url).pathname);
+    return previousFetch(url);
+  };
+  await $("#login-form").onsubmit({ preventDefault() {} });
+  location.hash = "reportes";
+  window.dispatchEvent(new window.Event("hashchange"));
+  assert.equal($("#module-title").textContent, "Ventas");
+  assert.equal($("#access"), null);
+  assert.ok($('[data-page="costos"]').hidden);
+  assert.doesNotMatch($("#module-table").textContent, /Costo|Ganancia/);
+  assert.match($("#module-table").textContent, /Vaso/);
+  $("#module-action").click();
+  $("#sale-cat").value = "1";
+  $("#sale-cat").onchange();
+  $("#sale-product").value = "1";
+  $("#sale-product").onchange();
+  $("#sale-qty").value = "1";
+  $("#add-product").click();
+  assert.match($("#cart-list").textContent, /Vaso/);
+  $("#sale-payment").value = "Yape";
+  window.confirm = () => true;
+  await $("#dialog-form").onsubmit({ preventDefault() {} });
+  assert.equal($("#dialog").open, false, $("#form-error")?.textContent);
+  assert.ok(seen.some((path) => path.endsWith("/gp_register_sale")));
+  assert.ok(!seen.some((path) => path.includes("/rest/v1/gp_")));
   window.close();
 });
 
@@ -203,4 +245,17 @@ test("Reportes con descuentos, costo histórico y reversión", () => {
   assert.deepEqual(rows, [
     { date, revenue: 9, discount: 1, spent: 13, qty: 2, cost: 6 },
   ]);
+});
+
+import { grossProfit } from "./reports.js";
+test("Redondeo final de utilidades positivas y negativas", () => {
+  assert.equal(grossProfit([{ revenue: 1, cost: 1.005 }]), -0.01);
+  assert.equal(grossProfit([{ revenue: 1, cost: 0.995 }]), 0.01);
+  assert.equal(
+    grossProfit([
+      { revenue: 1, cost: 0.994999 },
+      { revenue: 1, cost: 0.994999 },
+    ]),
+    0.01,
+  );
 });
