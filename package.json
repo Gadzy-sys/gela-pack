@@ -1,11 +1,26 @@
 {
   "name": "gela-pack",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "private": true,
   "description": "Gela Pack - sistema de inventario, compras y ventas",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
-    "dev": "node server.mjs",
-    "start": "node server.mjs"
-  }
+    "dev": "vite",
+    "start": "vite",
+    "build": "vite build",
+    "test": "node --test --test-force-exit"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "jsdom": "^31.3.0",
+    "prettier": "^3.10.3",
+    "vite": "^8.4.4"
+  },
+  "type": "module",
+  "packageManager": "pnpm@11.25.0"
 }

@@ -55,3 +55,5 @@ dialog{max-height:90dvh}
 .connection-gate input{padding:11px;border:1px solid var(--line);border-radius:7px;background:white;color:var(--ink)}
 .connection-pending .layout{display:none}
 #logout{padding:5px 8px;color:var(--blue);font-size:12px}
+
+.table-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;overflow-wrap:anywhere}.fields input[type=checkbox]{width:auto}.fields img{max-width:100%}@media(max-width:640px){.fields>*{min-width:0}.table-wrap{overflow-x:auto}.table-foot button{flex:1}}
