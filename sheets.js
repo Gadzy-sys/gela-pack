@@ -61,3 +61,15 @@ export function costBreakdown(p, price = p.price) {
     new D(p.cost).eq(p.sheet);
   return { average, sheet, check };
 }
+
+export function sheetValue(products) {
+  let total = new D(0);
+  for (const p of products) {
+    if (p.archived || !p.stock) continue;
+    if (!p.packages || p.sheet == null) return null;
+    total = total.plus(
+      new D(reference(p.packages, p.sheet, 0).cost).times(p.stock),
+    );
+  }
+  return total.toFixed(2);
+}

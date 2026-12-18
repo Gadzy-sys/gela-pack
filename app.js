@@ -1,4 +1,9 @@
-import { reference, purchaseLine, costBreakdown } from "./sheets.js";
+import {
+  reference,
+  purchaseLine,
+  costBreakdown,
+  sheetValue,
+} from "./sheets.js";
 import Decimal from "decimal.js";
 import { grossProfit } from "./reports.js";
 let profile = null;
@@ -822,18 +827,30 @@ function updateMetrics() {
       ["Movimientos de hoy", m.length, "transfer", "Registros"],
     ],
     costos: [
-      [
-        "Valor de inventario",
-        "S/ " +
-          products
-            .reduce(
-              (n, x) => n.plus(new Decimal(x.cost).times(x.stock)),
-              new Decimal(0),
-            )
-            .toFixed(2),
-        "wallet",
-        "Al costo promedio por paquete",
-      ],
+      active === "costos" && tab === "main"
+        ? (() => {
+            const value = sheetValue(products);
+            return [
+              "Valor de referencia",
+              value == null ? "—" : "S/ " + value,
+              "wallet",
+              value == null
+                ? "Faltan datos de plancha"
+                : "Stock al costo por plancha",
+            ];
+          })()
+        : [
+            "Valor de inventario",
+            "S/ " +
+              products
+                .reduce(
+                  (n, x) => n.plus(new Decimal(x.cost).times(x.stock)),
+                  new Decimal(0),
+                )
+                .toFixed(2),
+            "wallet",
+            "Al costo promedio por paquete",
+          ],
       [
         "Productos con costo",
         products.filter((p) => !p.archived).length,
@@ -1288,6 +1305,7 @@ function renderTabs() {
     (b) =>
       (b.onclick = () => {
         tab = b.dataset.tab;
+        if (active === "costos") updateMetrics();
         search.value = "";
         renderTabs();
         setPlaceholder();

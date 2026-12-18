@@ -46,6 +46,7 @@ try {
           category_id: 2,
           cost: 23,
           sheet_cost: 23,
+          packages_per_sheet: 12,
           price: 2.5,
         },
       ],
@@ -149,7 +150,9 @@ try {
     await click('[data-page="costos"]');
     await $('[data-tab="average"]').waitFor();
     const row = $("#module-table tbody tr").nth(1);
-    assert.match(await row.innerText(), /8.00 %/);
+    assert.match(await row.innerText(), /23\.33 %/);
+    assert.match(await row.innerText(), /1\.92/);
+    assert.match(await $("#module-metrics").innerText(), /43\.35/);
     await row.locator("button").click();
     assert.match(
       await $("#cost-comparison").innerText(),
@@ -159,6 +162,7 @@ try {
     await click("#cancel-dialog");
     await click('[data-tab="average"]');
     assert.match(await row.innerText(), /-820.00 %/);
+    assert.match(await $("#module-metrics").innerText(), /233\.10/);
     assert.deepEqual(errors, []);
     console.log(
       width +

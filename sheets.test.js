@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { reference, purchaseLine, costBreakdown } from "./sheets.js";
+import {
+  reference,
+  purchaseLine,
+  costBreakdown,
+  sheetValue,
+} from "./sheets.js";
 test("Plancha de 29, precio 4 y stock independiente de 9", () => {
   assert.deepEqual(reference(10, 29, 4, 9), {
     cost: "2.900000",
@@ -72,4 +77,24 @@ test("Plancha y promedio se evalúan por separado, sin dividir dos veces", () =>
     assert.equal(valid.check, false);
     assert.equal(costBreakdown({ ...p, packages: null }).sheet, null);
   }
+});
+
+test("El costo se calcula con el tamaño de cada plancha y sin redondear antes del margen", () => {
+  const scott = { sheet: 23, cost: 23, packages: 12, price: 2.5, stock: 3 };
+  const nova = { sheet: 24, cost: 24, packages: 12, price: 2.5, stock: 11 };
+  assert.deepEqual(costBreakdown(scott).sheet, {
+    cost: "1.916667",
+    profit: "0.58",
+    margin: "23.33 %",
+    loss: false,
+    value: "0.00",
+  });
+  assert.equal(costBreakdown(nova).sheet.margin, "20.00 %");
+  assert.equal(sheetValue([scott, nova]), "27.75");
+  assert.equal(
+    sheetValue([scott, nova, { sheet: 12, packages: 6, stock: 2 }]),
+    "31.75",
+  );
+  assert.equal(sheetValue([scott, { stock: 1 }]), null);
+  assert.equal(scott.cost, 23);
 });
