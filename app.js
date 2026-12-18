@@ -1,3 +1,4 @@
+import { reference, purchaseLine } from "./sheets.js";
 import Decimal from "decimal.js";
 import { grossProfit } from "./reports.js";
 let profile = null;
@@ -105,70 +106,301 @@ let db;
 let editTarget,
   lines = [],
   reverseTarget;
-function editProduct(p) {
-  editTarget = p;
-  openForm(
-    "edit",
-    "Editar producto",
-    input("edit-name", "Producto", "text", 'required maxlength="100"') +
-      select("edit-cat", "Categoría", cats) +
-      input(
-        "edit-pack",
-        "Unidades por paquete",
-        "number",
-        'min="1" required ' + (p.stock ? "readonly" : ""),
-      ) +
-      input("edit-min", "Stock mínimo", "number", 'min="0" required') +
-      input(
-        "edit-price",
-        "Precio por paquete",
-        "number",
-        'min="0" step=".01" required',
-      ) +
-      '<label>Fotografía (hasta 5 MB)<input type="file" id="photo" accept="image/jpeg,image/png,image/webp"></label><label><input id="enabled" type="checkbox"> Activo</label>' +
-      error,
-  );
-  for (const k of ["name", "cat", "pack", "min", "price"])
-    $("#edit-" + k).value = p[k];
-  $("#enabled").checked = p.active;
-  if (p.photo) {
-    const img = document.createElement("img");
-    img.width = 110;
-    img.alt = p.name;
-    fields.prepend(img);
-    db.photo(p.photo)
-      .then((url) => (img.src = url))
-      .catch(() => (img.alt = "Foto no disponible"));
-  }
-}
-function setupPurchase() {
-  lines = [];
-  const pair = bindPair("purchase");
-  for (const id of ["cat", "product", "qty", "cost"])
-    $("#purchase-" + id).required = false;
-  $("#purchase-qty").insertAdjacentHTML(
-    "afterend",
-    '<span id="bales">Fardos × paquetes por fardo<input id="bundles" type="number" min="1"><input id="packs" aria-label="Paquetes por fardo" type="number" min="1"></span>',
-  );
-  $("#bales").oninput = () => {
-    if (num("bundles") && num("packs"))
-      $("#purchase-qty").value = num("bundles") * num("packs");
+function actions(row, category = false) {
+  const members = category ? products.filter((p) => p.cat === row.id) : [row];
+  const locked = members.some((p) => sold.has(p.id));
+  return {
+    label: "",
+    render(td) {
+      const wrap = document.createElement("div");
+      wrap.className = "stock-actions";
+      td.append(wrap);
+      function button(label, fn, disabled, path) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.disabled = disabled;
+        b.onclick = fn;
+        if (path)
+          b.innerHTML =
+            '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="' +
+            path +
+            '"/></svg>';
+        b.append(label);
+        if (label === "Eliminar") b.className = "remove";
+        wrap.append(b);
+      }
+      button(
+        "Editar",
+        () => (category ? changeCategory(row) : productForm(row)),
+        locked,
+        "M4 16 16 4l4 4L8 20H4zM13 7l4 4",
+      );
+      button(
+        "Eliminar",
+        () => {
+          if (category) return changeCategory(row, true, members.length);
+          editTarget = row;
+          openForm(
+            "remove",
+            "Eliminar producto",
+            detailRow("Producto", row.name) +
+              "<p>Se archivará el producto y se conservará el historial.</p>" +
+              error,
+            "Confirmar eliminación",
+          );
+        },
+        locked || (!category && row.stock > 0),
+        "M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7",
+      );
+      if (!category)
+        button(
+          row.active ? "Desactivar" : "Activar",
+          () => {
+            editTarget = row;
+            openForm(
+              "toggle",
+              row.active ? "Desactivar producto" : "Activar producto",
+              detailRow("Producto", row.name) +
+                detailRow("Stock conservado", row.stock) +
+                error,
+              "Confirmar",
+            );
+          },
+          false,
+        );
+      const why = locked
+        ? "Ventas registradas, incluidas anulaciones o devoluciones. No se puede editar ni eliminar."
+        : !category && row.stock
+          ? "Para eliminar, resuelve el stock en Movimientos."
+          : "";
+      if (why) {
+        const hint = document.createElement("small");
+        hint.textContent = why;
+        td.append(hint);
+      }
+    },
   };
-  fields.insertAdjacentHTML(
-    "beforeend",
-    '<button class="secondary" type="button" id="add-line">Agregar producto</button><div id="lines"></div>',
+}
+function changeCategory(row, remove = false, count = 0) {
+  editTarget = row;
+  openForm(
+    remove ? "remove-category" : "rename-category",
+    remove ? "Eliminar categoría" : "Editar categoría",
+    (remove
+      ? detailRow("Categoría", row.name) +
+        (count
+          ? select(
+              "target",
+              "Reasignar todos los productos a",
+              cats.filter((c) => c.id !== row.id),
+            ) +
+            "<small>Si no hay otra categoría, crea una antes de continuar.</small>"
+          : "")
+      : input("cat-name", "Nombre", "text", 'required maxlength="80"')) + error,
+    remove ? "Confirmar eliminación" : "Guardar",
   );
+  if (!remove) $("#cat-name").value = row.name;
+}
+let sold = new Set();
+const auto = (id, label) =>
+  input(id, label, "text", 'readonly class="calculated"');
+const integer = 'min="0" step="1" max="2147483647"';
+const currency = 'min="0" step="0.01"';
+const packageField = () =>
+  input(
+    "p-pack",
+    "Paquetes por plancha",
+    "number",
+    'min="1" step="1" required',
+  );
+const sheetField = () =>
+  input(
+    "p-sheet",
+    "Costo de la plancha (S/)",
+    "number",
+    'min="0" step="0.000001" required',
+  );
+function productForm(p = null) {
+  editTarget = p;
+
+  openForm(
+    "product",
+    p ? "Editar producto" : "Nuevo producto",
+    input(
+      "photo",
+      "Fotografía del producto",
+      "file",
+      'accept="image/png,image/jpeg,image/webp"',
+    ) +
+      input(
+        "p-name",
+        "Nombre del producto",
+        "text",
+        'required maxlength="100"',
+      ) +
+      select("p-cat", "Categoría", cats) +
+      packageField() +
+      (p
+        ? ""
+        : input(
+            "p-stock",
+            "Stock inicial (paquetes individuales)",
+            "number",
+            integer + ' required value="0"',
+          )) +
+      sheetField() +
+      auto("p-cost", "Costo por paquete de referencia (S/)") +
+      input(
+        "p-price",
+        "Precio de venta por paquete (S/)",
+        "number",
+        currency + " required",
+      ) +
+      auto("p-profit", "Ganancia bruta por paquete (S/)") +
+      auto("p-margin", "Margen de ganancia") +
+      input(
+        "p-min",
+        "Stock mínimo (paquetes individuales)",
+        "number",
+        integer + ' required value="0"',
+      ) +
+      '<p id="below" class="sheet-alert" hidden>El precio de venta es inferior al costo de referencia.</p>' +
+      (p
+        ? '<small class="hint">Costo promedio de inventario: ' +
+          money(p.cost) +
+          ". Editar la referencia no cambia el promedio ni el stock.</small>"
+        : auto("p-value", "Valor del inventario inicial (S/)")) +
+      error,
+    "Guardar",
+    true,
+  );
+  if (p) {
+    for (const [k, v] of Object.entries({
+      name: p.name,
+      cat: p.cat,
+      pack: p.packages,
+      sheet: p.sheet,
+      price: p.price,
+      min: p.min,
+    }))
+      $("#p-" + k).value = v ?? "";
+    if (p.photo) {
+      const img = document.createElement("img");
+      img.alt = p.name;
+      img.width = 94;
+      $("#photo").after(img);
+      db.photo(p.photo)
+        .then((url) => (img.src = url))
+        .catch(() => (img.alt = "Foto no disponible"));
+    }
+  }
+  function refreshCost() {
+    for (const k of ["cost", "profit", "margin", "value"])
+      if ($("#p-" + k)) $("#p-" + k).value = "";
+    $("#below").hidden = true;
+    try {
+      const result = reference(
+        num("p-pack"),
+        val("p-sheet"),
+        val("p-price") || 0,
+        p ? 0 : num("p-stock"),
+      );
+      $("#p-cost").value = new Decimal(result.cost).toFixed(2);
+      if (!p) $("#p-value").value = result.value;
+      if (val("p-price")) {
+        $("#p-profit").value = result.profit;
+        $("#p-margin").value = result.margin;
+        $("#below").hidden = !result.loss;
+      }
+    } catch {}
+  }
+  for (const field of fields.querySelectorAll("input[type=number]"))
+    field.oninput = refreshCost;
+  refreshCost();
+}
+function purchaseForm() {
+  lines = [];
+  openForm(
+    "purchase",
+    "Registrar compra",
+    select("purchase-supplier", "Proveedor", suppliers) +
+      comboPair("purchase") +
+      input("bundles", "Cantidad de planchas", "number", integer) +
+      input("packs", "Paquetes por plancha", "number", 'min="1" step="1"') +
+      input(
+        "sheet-cost",
+        "Costo por plancha (S/)",
+        "number",
+        'min="0" step="0.000001"',
+      ) +
+      input("loose", "Paquetes sueltos", "number", integer) +
+      input(
+        "loose-total",
+        "Costo total de los sueltos (S/)",
+        "number",
+        currency,
+      ) +
+      auto("purchase-qty", "Total de paquetes") +
+      auto("purchase-cost", "Costo de la línea (S/)") +
+      auto("purchase-unit", "Costo por paquete (S/)") +
+      input(
+        "purchase-date",
+        "Fecha",
+        "date",
+        'required value="' + today() + '"',
+      ) +
+      '<button class="secondary" type="button" id="add-line">Agregar producto</button><div class="form-section" id="lines"></div>' +
+      error,
+    "Registrar compra",
+    true,
+  );
+  $("#purchase-cat").required = $("#purchase-product").required = false;
+  function calculate() {
+    for (const id of ["purchase-qty", "purchase-cost", "purchase-unit"])
+      $("#" + id).value = "";
+    const sheets = num("bundles"),
+      loose = num("loose");
+    $("#packs").disabled = $("#sheet-cost").disabled = !sheets;
+    $("#loose-total").disabled = !loose;
+    const line = purchaseLine({
+      sheets,
+      packages: num("packs"),
+      sheet: val("sheet-cost"),
+      loose,
+      loose_total: val("loose-total"),
+    });
+    $("#purchase-qty").value = line.qty;
+    $("#purchase-cost").value = money(line.total);
+    $("#purchase-unit").value = "S/ " + new Decimal(line.cost).toFixed(2);
+    return line;
+  }
+  function preview() {
+    try {
+      calculate();
+    } catch {}
+  }
+  const pair = bindPair("purchase", () => {
+    const p = product(val("purchase-product"));
+    $("#packs").value = p?.packages ?? "";
+    $("#sheet-cost").value = p?.sheet ?? "";
+    for (const id of ["bundles", "loose", "loose-total"])
+      $("#" + id).value = "";
+    preview();
+  });
+  for (const field of fields.querySelectorAll("input[type=number]"))
+    field.oninput = preview;
   function paint() {
     $("#lines").innerHTML =
       lines
         .map(
           (x, i) =>
             detailRow(product(x.product).name + " × " + x.qty, money(x.total)) +
-            '<button type="button" data-remove="' +
+            '<button type="button" class="table-link" data-remove="' +
             i +
             '">Quitar</button>',
         )
-        .join("") + detailRow("Total", money(sum(lines, (x) => x.total)));
+        .join("") +
+      detailRow("Total de compra", money(sum(lines, (x) => x.total)));
   }
   $("#lines").onclick = (e) => {
     if (e.target.dataset.remove != null) {
@@ -177,27 +409,20 @@ function setupPurchase() {
     }
   };
   $("#add-line").onclick = () => {
-    const id = num("purchase-product"),
-      qty = num("purchase-qty"),
-      total = num("purchase-cost");
-    if (
-      !id ||
-      !Number.isInteger(qty) ||
-      qty < 1 ||
-      !val("purchase-cost") ||
-      total < 0 ||
-      !$("#purchase-cost").checkValidity()
-    )
-      return invalid("Revisa el producto, la cantidad y el costo.");
-    lines.push({ product: id, qty, total });
+    const id = num("purchase-product");
+    if (!id) return invalid("Selecciona un producto");
+    try {
+      lines.push({ product: id, ...calculate() });
+    } catch (e) {
+      return invalid(e.message);
+    }
     pair.c.value = "";
     pair.populate();
-    for (const id of ["purchase-cost", "purchase-qty", "bundles", "packs"])
-      $("#" + id).value = "";
     $("#form-error").hidden = true;
     paint();
   };
 }
+
 function reverseSale(x) {
   reverseTarget = x;
   openForm(
@@ -253,7 +478,14 @@ function pageTable(cols, rows, page = 0) {
           .join(", ") || "Ninguno"),
     );
   }
-  button("Exportar CSV", () => downloadCsv(cols, rows));
+  button("Exportar CSV", () =>
+    cols.at(-1) === "Acciones"
+      ? downloadCsv(
+          cols.slice(0, -1),
+          rows.map((row) => row.slice(0, -1)),
+        )
+      : downloadCsv(cols, rows),
+  );
   if (rows.length > 25) {
     button("Anterior", () => pageTable(cols, rows, page - 1), !page);
     bar.append(" " + (page + 1) + " / " + Math.ceil(rows.length / 25) + " ");
@@ -521,7 +753,12 @@ function updateMetrics() {
     );
   metrics(
     [
-      ["Productos registrados", products.length, "box", "En el catálogo"],
+      [
+        "Productos registrados",
+        products.filter((p) => !p.archived).length,
+        "box",
+        "En el catálogo",
+      ],
       [
         "Ventas de hoy",
         money(sum(s, (x) => x.charged)),
@@ -540,7 +777,12 @@ function updateMetrics() {
   );
   const map = {
     inventario: [
-      ["Productos registrados", products.length, "box", "En el catálogo"],
+      [
+        "Productos registrados",
+        products.filter((p) => !p.archived).length,
+        "box",
+        "En el catálogo",
+      ],
       [
         "Paquetes disponibles",
         sum(products, (x) => x.stock),
@@ -592,8 +834,18 @@ function updateMetrics() {
         "wallet",
         "Al costo registrado",
       ],
-      ["Productos con costo", products.length, "box", "En el catálogo"],
-      ["Precios registrados", products.length, "chart", "Productos"],
+      [
+        "Productos con costo",
+        products.filter((p) => !p.archived).length,
+        "box",
+        "En el catálogo",
+      ],
+      [
+        "Precios registrados",
+        products.filter((p) => !p.archived).length,
+        "chart",
+        "Productos",
+      ],
     ],
     reportes: active === "reportes" ? reportMetrics() : [],
   };
@@ -632,7 +884,8 @@ function tableRender(cols, rows) {
     const tr = body.insertRow();
     row.forEach((cell) => {
       const td = tr.insertCell();
-      if (cell && typeof cell === "object") {
+      if (cell?.render) cell.render(td);
+      else if (cell && typeof cell === "object") {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "table-link";
@@ -757,6 +1010,7 @@ function renderFilters() {
   }
 }
 function renderTable() {
+  sold = new Set(sales.flatMap((s) => s.items.map((i) => i.product)));
   if (active === "inicio") return;
   if (active === "compras" && tab === "suppliers")
     $("#module-filters").hidden = true;
@@ -765,37 +1019,47 @@ function renderTable() {
     heading = modules[active].table;
   if (profile?.role === "seller") {
     heading = "Productos para venta";
-    cols = ["Producto", "Categoría", "Unidades por paquete", "Stock", "Precio"];
+    cols = ["Producto", "Categoría", "Paquetes por plancha", "Stock", "Precio"];
     rows = products
       .filter((p) => queryMatch([p.name, cat(p.cat).name]))
-      .map((p) => [p.name, cat(p.cat).name, p.pack, p.stock, money(p.price)]);
+      .map((p) => [
+        p.name,
+        cat(p.cat).name,
+        p.packages ?? "—",
+        p.stock,
+        money(p.price),
+      ]);
   } else if (active === "inventario" && tab === "categories") {
     heading = "Categorías registradas";
-    cols = ["Categoría", "Productos"];
+    cols = ["Categoría", "Productos", "Acciones"];
     rows = cats
       .filter((x) => queryMatch([x.name]))
       .map((x) => [
         x.name,
-        String(products.filter((p) => p.cat === x.id).length),
+        String(products.filter((p) => p.cat === x.id && !p.archived).length),
+        actions(x, true),
       ]);
   } else if (active === "inventario") {
     cols = [
       "Producto",
       "Categoría",
-      "Contenido",
+      "Paquetes por plancha",
       "Stock (paquetes)",
       "Costo/paq.",
       "Precio/paq.",
       "Estado",
+      "Acciones",
     ];
     rows = products
-      .filter((x) => queryMatch([x.name, cat(x.cat).name, x.stock]))
+      .filter(
+        (x) => !x.archived && queryMatch([x.name, cat(x.cat).name, x.stock]),
+      )
       .map((x) => [
-        { label: x.name, action: () => editProduct(x) },
+        x.name,
         cat(x.cat).name,
-        x.pack + " unidades",
+        x.packages ?? "—",
         String(x.stock),
-        "S/ " + new Decimal(x.cost).toFixed(6),
+        money(x.cost),
         money(x.price),
         !x.active
           ? "Inactivo"
@@ -804,6 +1068,7 @@ function renderTable() {
             : x.stock <= x.min
               ? "Stock bajo"
               : "Disponible",
+        actions(x),
       ]);
   } else if (active === "compras" && tab === "suppliers") {
     heading = "Proveedores registrados";
@@ -870,7 +1135,13 @@ function renderTable() {
         },
         x.client || "Cliente no registrado",
         x.items
-          .map((y) => y.name + " × " + y.qty + " (" + y.pack + " uds./paq.)")
+          .map(
+            (y) =>
+              y.name +
+              " × " +
+              y.qty +
+              (y.pack ? " (" + y.pack + " uds./paq.)" : ""),
+          )
           .join(", "),
         money(x.charged),
         x.payment,
@@ -924,19 +1195,22 @@ function renderTable() {
       "Precio de venta",
       "Ganancia por paquete",
       "Margen bruto",
-      "Costo por unidad",
+      "Referencia por plancha",
     ];
     rows = products
-      .filter((x) => queryMatch([x.name, cat(x.cat).name, money(x.price)]))
+      .filter(
+        (x) =>
+          !x.archived && queryMatch([x.name, cat(x.cat).name, money(x.price)]),
+      )
       .map((x) => [
         { label: x.name, action: () => costForm(x.id) },
-        "S/ " + new Decimal(x.cost).toFixed(6),
+        money(x.cost),
         money(x.price),
         money(x.price - x.cost),
         x.price
           ? (((x.price - x.cost) * 100) / x.price).toFixed(2) + " %"
           : "—",
-        "S/ " + (x.cost / x.pack).toFixed(6),
+        x.sheet == null ? "—" : money(x.sheet),
       ]);
   } else {
     const range = reportRange || {
@@ -1149,46 +1423,7 @@ function categoryForm() {
     "Registrar categoría",
   );
 }
-function productForm() {
-  openForm(
-    "product",
-    "Nuevo producto",
-    input("p-name", "Nombre del producto", "text", 'required maxlength="100"') +
-      select("p-cat", "Categoría", cats) +
-      input(
-        "p-pack",
-        "Unidades por paquete",
-        "number",
-        'min="1" step="1" required value="1"',
-      ) +
-      input(
-        "p-stock",
-        "Stock inicial (paquetes)",
-        "number",
-        'min="0" step="1" required value="0"',
-      ) +
-      input(
-        "p-cost",
-        "Costo por paquete (S/)",
-        "number",
-        'min="0" step="0.000001" required',
-      ) +
-      input(
-        "p-price",
-        "Precio de venta por paquete (S/)",
-        "number",
-        'min="0" step="0.01" required',
-      ) +
-      input(
-        "p-min",
-        "Stock mínimo (paquetes)",
-        "number",
-        'min="0" step="1" value="10" required',
-      ) +
-      error,
-    "Registrar producto",
-  );
-}
+
 function supplierForm() {
   openForm(
     "supplier",
@@ -1211,57 +1446,7 @@ function supplierForm() {
     "Registrar proveedor",
   );
 }
-function purchaseForm() {
-  openForm(
-    "purchase",
-    "Registrar compra",
-    select("purchase-supplier", "Proveedor", suppliers) +
-      comboPair("purchase") +
-      input(
-        "purchase-qty",
-        "Cantidad total de paquetes",
-        "number",
-        'min="1" step="1" required',
-      ) +
-      '<small class="hint">Ingresa el total de paquetes comercializables, independientemente de cuántos fardos hayas comprado.</small>' +
-      input(
-        "purchase-cost",
-        "Costo total (S/)",
-        "number",
-        'min="0" step="0.01" required',
-      ) +
-      input(
-        "purchase-date",
-        "Fecha",
-        "date",
-        'required value="' + today() + '"',
-      ) +
-      error,
-    "Registrar compra",
-  );
-  setupPurchase();
-  const qty = $("#purchase-qty");
-  const calc = document.createElement("details");
-  calc.className = "form-section";
-  calc.innerHTML =
-    '<summary>Calcular paquetes por fardos</summary><div class="form-grid">' +
-    input("bales", "Fardos", "number", 'min="1" step="1"') +
-    input("per-bale", "Paquetes por fardo", "number", 'min="1" step="1"') +
-    '</div><button type="button" class="secondary" id="apply-bales">Usar cantidad</button>';
-  qty.parentElement.after(calc);
-  $("#apply-bales").onclick = () => {
-    const a = num("bales"),
-      b = num("per-bale");
-    if (
-      ![a, b].every((n) => Number.isSafeInteger(n) && n > 0) ||
-      a * b > 2147483647
-    )
-      return invalid("Revisa la cantidad de fardos y paquetes.");
-    qty.value = a * b;
-    calc.open = false;
-    $("#form-error").hidden = true;
-  };
-}
+
 function saleForm() {
   cart = [];
   saleOverride = false;
@@ -1319,9 +1504,7 @@ function saleForm() {
             cart.filter((i) => i.product === p.id),
             (i) => i.qty,
           )) +
-        " paquetes · " +
-        p.pack +
-        " unidades por paquete."
+        " paquetes."
       : "Selecciona un producto para consultar su stock.";
   });
   $("#sale-qty").onkeydown = (e) => {
@@ -1465,12 +1648,16 @@ function costForm(id) {
   openForm(
     "cost",
     "Vista de costo",
-    select("cost-product", "Producto", products) +
+    select(
+      "cost-product",
+      "Producto",
+      products.filter((p) => !p.archived),
+    ) +
       input(
         "cost-cost",
-        "Costo por paquete (S/)",
-        "number",
-        'min="0" step="0.000001" required',
+        "Costo promedio por paquete (S/)",
+        "text",
+        'readonly class="calculated"',
       ) +
       input(
         "cost-price",
@@ -1478,14 +1665,28 @@ function costForm(id) {
         "number",
         'min="0" step="0.01" required',
       ) +
+      '<p class="sheet-alert" id="price-alert" hidden>El precio de venta es inferior al costo promedio.</p><div id="legacy" class="form-section"></div>' +
       error,
     "Guardar precios",
   );
   const p = $("#cost-product");
+  const warn = () => {
+    $("#price-alert").hidden =
+      !p.value ||
+      !val("cost-price") ||
+      num("cost-price") >= Number(product(p.value).cost);
+  };
+  $("#cost-price").oninput = warn;
   p.onchange = () => {
     const x = product(p.value);
-    $("#cost-cost").value = x ? x.cost : "";
+    $("#cost-cost").value = x ? money(x.cost) : "";
+    $("#legacy").innerHTML =
+      x && x.packages == null
+        ? "<p>Referencia opcional de plancha. No cambia el costo promedio.</p>" +
+          (packageField() + sheetField()).replaceAll("required", "")
+        : "";
     $("#cost-price").value = x ? x.price : "";
+    warn();
   };
   if (id) {
     p.value = id;
@@ -1533,7 +1734,10 @@ function saleDetail(x) {
       x.items
         .map((y) =>
           detailRow(
-            y.name + " × " + y.qty + " (" + y.pack + " uds./paq.)",
+            y.name +
+              " × " +
+              y.qty +
+              (y.pack ? " (" + y.pack + " uds./paq.)" : ""),
             money(y.qty * y.price),
           ),
         )
@@ -1562,8 +1766,30 @@ function purchaseDetail(x) {
     "Compra " + x.id,
     detailRow("Proveedor", supplier(x.supplier).name) +
       x.items
-        .map((i) =>
-          detailRow(product(i.product).name + " × " + i.qty, money(i.total)),
+        .map(
+          (i) =>
+            detailRow(product(i.product).name + " × " + i.qty, money(i.total)) +
+            (i.detail
+              ? detailRow(
+                  "Presentación",
+                  [
+                    i.detail.sheets
+                      ? i.detail.sheets +
+                        " plancha(s) × " +
+                        i.detail.packages +
+                        " a " +
+                        money(i.detail.sheet)
+                      : "",
+                    i.detail.loose
+                      ? i.detail.loose +
+                        " sueltos por " +
+                        money(i.detail.loose_total)
+                      : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" + "),
+                )
+              : ""),
         )
         .join("") +
       detailRow("Costo total", money(x.total)) +

@@ -53,7 +53,7 @@ export function createGelaData(client) {
         await unwrap(bucket.upload(path, file));
         p.p_photo = path;
       }
-      return rpc("gp_edit", p);
+      return rpc("gp_sheet_product", p);
     },
     reverse: (p_sale, p_kind, p_reason) =>
       rpc("gp_reverse", { p_sale, p_kind, p_reason }),
@@ -69,7 +69,7 @@ export function createGelaData(client) {
         const products = [],
           categories = new Map();
         for (;;) {
-          const page = await rpc("gp_catalog", {
+          const page = await rpc("gp_sheet_catalog", {
             p_after: products.at(-1)?.id || 0,
           });
           for (const p of page) {
@@ -81,7 +81,7 @@ export function createGelaData(client) {
               id: +p.id,
               name: p.name,
               cat: +p.category_id,
-              pack: +p.units_per_pack,
+              packages: p.packages_per_sheet ?? null,
               stock: +p.stock,
               price: +p.price,
               active: true,
@@ -147,6 +147,7 @@ export function createGelaData(client) {
         batch.items.push({
           product: +x.product_id,
           qty: +x.quantity,
+          detail: x.sheet_detail,
           total: +x.total,
         });
         batch.total += Number(x.total);
@@ -155,14 +156,18 @@ export function createGelaData(client) {
       return {
         profile,
         purchases: [...batches.values()].reverse(),
-        categories: c.map((x) => ({ id: eq(x.id), name: x.name })),
+        categories: c
+          .filter((x) => !x.archived)
+          .map((x) => ({ id: eq(x.id), name: x.name })),
         products: p.map((x) => ({
           active: x.active,
           photo: x.photo,
           id: eq(x.id),
           name: x.name,
           cat: eq(x.category_id),
-          pack: eq(x.units_per_pack),
+          archived: x.archived,
+          packages: x.packages_per_sheet ?? null,
+          sheet: x.sheet_cost ?? null,
           stock: eq(x.stock),
           min: eq(x.minimum_stock),
           cost: x.cost_text ?? eq(x.cost),
@@ -185,7 +190,7 @@ export function createGelaData(client) {
             name: y.product_name,
             qty: eq(y.quantity),
             price: eq(y.price),
-            pack: eq(y.pack_at_sale),
+            pack: y.pack_at_sale ?? null,
             cost: y.cost_text ?? eq(y.cost_at_sale),
           })),
           total: eq(x.total),
@@ -207,7 +212,22 @@ export function createGelaData(client) {
         })),
       };
     },
-    category: (name) => unwrap(client.from("gp_categories").insert({ name })),
+    category: (p_name, p_id = null, p_remove = false, p_target = null) =>
+      rpc("gp_category_change", { p_name, p_id, p_remove, p_target }),
+    action: (
+      p_id,
+      p_action,
+      p_price = null,
+      p_packages = null,
+      p_sheet = null,
+    ) =>
+      rpc("gp_product_action", {
+        p_id,
+        p_action,
+        p_price,
+        p_packages,
+        p_sheet,
+      }),
     supplier: (name, ruc, phone, address) =>
       unwrap(
         client.from("gp_suppliers").insert({
@@ -217,16 +237,6 @@ export function createGelaData(client) {
           address: address || null,
         }),
       ),
-    product: (p) =>
-      rpc("gp_create_product", {
-        p_category: p.cat,
-        p_name: p.name,
-        p_pack: p.pack,
-        p_stock: p.stock,
-        p_minimum: p.min,
-        p_cost: p.cost,
-        p_price: p.price,
-      }),
     sale: (s, request) =>
       rpc("gp_register_sale", {
         p_client: s.client,
@@ -248,7 +258,5 @@ export function createGelaData(client) {
         p_date: m.date,
         p_request: request,
       }),
-    prices: (id, cost, price) =>
-      rpc("gp_set_prices", { p_product: id, p_cost: cost, p_price: price }),
   };
 }

@@ -175,22 +175,45 @@ test("Inicio, navegación y calculadora", async () => {
     assert.ok($("#module-table th"));
     if (page === "inventario") {
       $("#module-table button").click();
-      assert.equal($("#edit-name").value, "Vaso");
+      assert.equal($("#p-name").value, "Vaso");
+      assert.equal($("#p-stock"), null);
+      assert.equal($("#p-pack").value, "");
       $("#close-dialog").click();
     }
     $("#module-action").click();
     assert.ok($("#dialog").open, page);
+
+    if (page === "inventario") {
+      for (const [id, v] of Object.entries({
+        pack: 10,
+        sheet: 29,
+        stock: 9,
+        price: 4,
+      }))
+        $("#p-" + id).value = v;
+      $("#p-price").dispatchEvent(new window.Event("input"));
+      assert.deepEqual(
+        ["cost", "profit", "margin", "value"].map((k) => $("#p-" + k).value),
+        ["2.90", "1.10", "27.50 %", "26.10"],
+      );
+      $("#p-price").value = 2;
+      $("#p-price").oninput();
+      assert.equal($("#below").hidden, false);
+    }
     if (page === "compras") {
-      $("#bundles").value = 3;
-      $("#packs").value = 15;
-      $("#packs").dispatchEvent(new window.Event("input", { bubbles: true }));
-      assert.equal($("#purchase-qty").value, "45");
       $("#purchase-cat").value = "1";
       $("#purchase-cat").onchange();
       $("#purchase-product").value = "1";
-      $("#purchase-cost").value = "100";
+      $("#purchase-product").onchange();
+      $("#bundles").value = 3;
+      $("#bundles").oninput();
+      $("#packs").value = 10;
+      $("#sheet-cost").value = 29;
+      $("#sheet-cost").oninput();
+      assert.equal($("#purchase-qty").value, "30");
+      assert.equal($("#purchase-cost").value, "S/ 87.00");
       $("#add-line").click();
-      assert.match($("#lines").textContent, /Vaso × 45/);
+      assert.match($("#lines").textContent, /Vaso × 30/);
     }
     $("#close-dialog").click();
   }
@@ -201,7 +224,7 @@ test("Inicio, navegación y calculadora", async () => {
   assert.ok($("#approval"));
   $("#close-dialog").click();
   tables.gp_profile = { role: "seller", limit: 5, id: crypto.randomUUID() };
-  tables.gp_catalog = [{ ...tables.gp_products[0], category: "Vasos" }];
+  tables.gp_sheet_catalog = [{ ...tables.gp_products[0], category: "Vasos" }];
   const seen = [];
   const previousFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {

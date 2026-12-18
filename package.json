@@ -12,7 +12,9 @@
     "build": "vite build",
     "test:postgres": "node --test postgres.integration.mjs",
     "test": "node --test --test-force-exit",
-    "test:frontend": "node --test --test-force-exit --test-name-pattern=\"^(Inicio|Reportes|Redondeo)\" gela.test.js"
+    "test:frontend": "node --test --test-force-exit --test-name-pattern=\"^(Inicio|Reportes|Redondeo)\" gela.test.js && node --test sheets.test.js",
+    "test:005": "node --test sheets.integration.mjs",
+    "test:mobile": "node sheets.browser.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",
@@ -22,6 +24,7 @@
     "@electric-sql/pglite": "^0.6.3",
     "jsdom": "^31.3.0",
     "pg": "^8.23.1",
+    "playwright-core": "1.60.0",
     "prettier": "^3.10.3",
     "vite": "^8.4.4"
   },

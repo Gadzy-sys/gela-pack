@@ -57,3 +57,14 @@ dialog{max-height:90dvh}
 #logout{padding:5px 8px;color:var(--blue);font-size:12px}
 
 .table-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;overflow-wrap:anywhere}.fields input[type=checkbox]{width:auto}.fields img{max-width:100%}@media(max-width:640px){.fields>*{min-width:0}.table-wrap{overflow-x:auto}.table-foot button{flex:1}}
+
+.fields input.calculated{background:#edf7fc;color:#07538c;border-color:#cbe6f5;font-weight:600}
+.sheet-alert{color:#ab301f;background:#fff2ea;padding:10px;border-radius:10px;grid-column:1/-1}
+.stock-actions{display:flex;flex-wrap:wrap;gap:5px;min-width:175px}
+.stock-actions button{display:inline-flex;align-items:center;gap:4px;border:0;border-radius:8px;padding:8px;background:#edf6ff;color:#055bab;font:inherit;cursor:pointer}
+.stock-actions .remove{color:#bc2434;background:#fff1f2}
+.stock-actions button:disabled{opacity:.56;cursor:not-allowed}
+.stock-actions svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.stock-actions+small{display:block;white-space:normal;max-width:240px;margin-top:4px;color:#596b7c}
+#legacy:empty{display:none}
+@media(max-width:600px){.fields label{min-width:0;overflow-wrap:anywhere}.fields input,.fields select{min-width:0;max-width:100%}.stock-actions button{min-height:40px}}

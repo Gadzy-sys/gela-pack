@@ -235,30 +235,41 @@ export async function connect(ui, createGelaData, createClient) {
             val("s-address"),
           );
           break;
+
         case "product":
-          await db.product({
-            cat: num("p-cat"),
-            name: val("p-name"),
-            pack: num("p-pack"),
-            stock: num("p-stock"),
-            min: num("p-min"),
-            cost: val("p-cost"),
-            price: num("p-price"),
-          });
-          break;
-        case "edit":
           await db.edit(
             {
-              p_id: ui.editTarget.id,
-              p_category: num("edit-cat"),
-              p_name: val("edit-name"),
-              p_pack: num("edit-pack"),
-              p_minimum: num("edit-min"),
-              p_price: num("edit-price"),
-              p_active: $("#enabled").checked,
-              p_photo: ui.editTarget.photo,
+              p_id: ui.editTarget?.id ?? null,
+              p_category: num("p-cat"),
+              p_name: val("p-name"),
+              p_packages: num("p-pack"),
+              p_sheet: val("p-sheet"),
+              p_stock: ui.editTarget ? null : num("p-stock"),
+              p_minimum: num("p-min"),
+              p_price: val("p-price"),
+              p_photo: ui.editTarget?.photo ?? null,
             },
             $("#photo").files[0],
+          );
+          break;
+        case "remove":
+          await db.action(ui.editTarget.id, "remove");
+          break;
+        case "toggle":
+          await db.action(
+            ui.editTarget.id,
+            ui.editTarget.active ? "disable" : "enable",
+          );
+          break;
+        case "rename-category":
+          await db.category(val("cat-name"), ui.editTarget.id);
+          break;
+        case "remove-category":
+          await db.category(
+            null,
+            ui.editTarget.id,
+            true,
+            $("#target") ? num("target") : null,
           );
           break;
         case "reverse":
@@ -359,10 +370,12 @@ export async function connect(ui, createGelaData, createClient) {
           );
           break;
         case "cost":
-          await db.prices(
+          await db.action(
             num("cost-product"),
-            val("cost-cost"),
-            num("cost-price"),
+            "price",
+            val("cost-price"),
+            $("#p-pack") && val("p-pack") ? num("p-pack") : null,
+            $("#p-sheet") && val("p-sheet") ? val("p-sheet") : null,
           );
           break;
         default:
@@ -370,7 +383,7 @@ export async function connect(ui, createGelaData, createClient) {
       }
       committed = true;
       await sync();
-      if (ui.dialogType === "category") {
+      if (ui.dialogType.includes("category")) {
         ui.tab = "categories";
         renderTabs();
         renderTable();
