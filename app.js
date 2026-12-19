@@ -128,7 +128,7 @@ async function authorize() {
   }
   return true;
 }
-import { summarize } from "./reports.js";
+import { summarize, salesMargin } from "./reports.js";
 import "./supabase/config.js";
 import { createClient } from "@supabase/supabase-js";
 import { createGelaData } from "./supabase/adapter.js";
@@ -648,7 +648,8 @@ let active = "inicio",
   dialogType = "",
   cart = [],
   saleOverride = false,
-  reportRange = null;
+  reportRange = null,
+  reportDay = "";
 const search = $("#search"),
   dlg = $("#dialog"),
   form = $("#dialog-form"),
@@ -687,8 +688,41 @@ function reportDates() {
   const end = today();
   return reportRange || { start: end.slice(0, 7) + "-01", end };
 }
+function selectedReportDates() {
+  return reportDay ? { start: reportDay, end: reportDay } : reportDates();
+}
+function renderReportDay() {
+  $("#report-day-filter").hidden = active !== "reportes";
+  if (active !== "reportes") return;
+
+  const range = reportDates();
+  const dates = Array.from(
+    new Set([
+      ...sales.filter((sale) => !sale.reversal).map((sale) => sale.date),
+      ...purchases.map((purchase) => purchase.date),
+      today(),
+    ]),
+  )
+    .filter((date) => date >= range.start && date <= range.end)
+    .sort()
+    .reverse();
+  if (!dates.includes(reportDay)) reportDay = "";
+  const select = $("#report-day");
+  select.innerHTML = opt(
+    dates.map((date) => ({ id: date, name: dateText(date) })),
+    "Todo el periodo",
+  );
+  select.value = reportDay;
+}
+$("#report-day").onchange = (event) => {
+  reportDay = event.target.value;
+  renderTable();
+  updateMetrics();
+};
 function reportMetrics() {
-  const rows = summarize(purchases, sales, reportDates());
+  const range = selectedReportDates();
+  const rows = summarize(purchases, sales, range);
+  const margin = salesMargin(sales, range);
   return [
     [
       "Total cobrado por ventas",
@@ -696,7 +730,20 @@ function reportMetrics() {
       "cart",
       sum(rows, (row) => row.qty) + " paquetes vendidos",
     ],
-    ["Compras", money(sum(rows, (row) => row.spent)), "bag", "En el periodo"],
+    [
+      "Compras",
+      money(sum(rows, (row) => row.spent)),
+      "bag",
+      reportDay ? "En el día" : "En el periodo",
+    ],
+    [
+      reportDay
+        ? "Margen de ganancia del día"
+        : "Margen de ganancia del periodo",
+      Number.isFinite(margin) ? money(margin) : "Falta el costo de una venta",
+      "wallet",
+      "Por producto vendido · Antes de descuentos",
+    ],
   ];
 }
 const daily = () => {
@@ -1222,8 +1269,10 @@ function renderTable() {
         ];
       });
   } else if (active === "reportes") {
-    const range = reportDates();
-    heading = dateText(range.start) + " – " + dateText(range.end);
+    const range = selectedReportDates();
+    heading = reportDay
+      ? dateText(reportDay)
+      : dateText(range.start) + " – " + dateText(range.end);
     cols = [
       "Fecha",
       "Total cobrado",
@@ -1337,6 +1386,7 @@ function route() {
     renderTabs();
     setPlaceholder();
     renderFilters();
+    renderReportDay();
     renderTable();
     drawIcons();
   }
@@ -1355,6 +1405,7 @@ function refresh(message) {
   if (active !== "inicio") {
     setPlaceholder();
     if (active === "movimientos") renderFilters();
+    if (active === "reportes") renderReportDay();
     renderTable();
   }
   updateMetrics();
@@ -1920,6 +1971,7 @@ connect(
     },
     set reportRange(v) {
       reportRange = v;
+      reportDay = "";
     },
     get cart() {
       return cart;

@@ -76,3 +76,6 @@ dialog{max-height:90dvh}
 .connection-gate .brand-mark img{width:106px;left:-25px;top:-14px}
 @media(max-width:420px){.connection-gate .brand-mark{width:40px;height:39px}.connection-gate .brand-mark img{width:76px;left:-18px;top:-10px}.connection-gate h1 .brand-name{width:calc(100% - 50px)}}
 @media(max-width:690px){.brand-name{width:clamp(133px,calc(100vw - 190px),190px)}.topbar-inner{grid-template-columns:auto 1fr}}
+
+.report-day-filter{display:grid;gap:6px;margin-top:12px;width:min(100%,260px);font-size:14px;font-weight:650;color:var(--ink)}
+.report-day-filter select{width:100%;min-height:42px;border:1px solid #cadbe3;border-radius:8px;background:var(--surface);color:var(--ink);padding:8px 10px}

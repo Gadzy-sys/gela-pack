@@ -262,7 +262,7 @@ test("Inicio, navegación y calculadora", async () => {
   window.close();
 });
 
-import { summarize } from "./reports.js";
+import { summarize, salesMargin } from "./reports.js";
 test("Reportes con descuentos, costo histórico y reversión", () => {
   const date = "2026-12-01",
     sale = { date, total: 10, charged: 9, items: [{ qty: 2, cost: 3 }] };
@@ -286,5 +286,37 @@ test("Redondeo final de utilidades positivas y negativas", () => {
       { revenue: 1, cost: 0.994999 },
     ]),
     0.01,
+  );
+});
+
+test("Reportes calcula el margen por producto y por día", () => {
+  const date = "2026-12-19";
+  const sale = {
+    date,
+    total: 12.5,
+    charged: 10.5,
+    items: [
+      { qty: 3, price: "2.50", cost: "1.916667" },
+      { qty: 2, price: "2.50", cost: "2.00" },
+    ],
+  };
+  const range = { start: date, end: date };
+  assert.equal(
+    salesMargin(
+      [sale, { ...sale, reversal: {} }, { ...sale, date: "2026-12-18" }],
+      range,
+    ),
+    2.75,
+  );
+  assert.equal(
+    salesMargin([{ ...sale, items: [{ qty: 1, price: 1, cost: 2 }] }], range),
+    -1,
+  );
+  assert.equal(
+    salesMargin(
+      [{ ...sale, items: [{ qty: 1, price: 1, cost: null }] }],
+      range,
+    ),
+    null,
   );
 });

@@ -183,7 +183,7 @@ try {
 
     await click('[data-page="reportes"]');
     assert.equal(await $("#module-list").isVisible(), true);
-    assert.equal(await $("#module-metrics .metric").count(), 2);
+    assert.equal(await $("#module-metrics .metric").count(), 3);
     assert.match(await $("#module-metrics").innerText(), /2\.50/);
     await click("#module-action");
     const dateField = $("#r-start");
@@ -222,9 +222,18 @@ try {
     await click("#save-dialog");
     await $("#dialog").waitFor({ state: "hidden" });
     assert.equal(calls.gp_correct_cost.p_sale_item, null);
+    assert.equal(await $("#report-day-filter").isVisible(), false);
+    await click('[data-page="reportes"]');
+    await $("#report-day").selectOption(date);
+    const margin = $("#module-metrics .metric").nth(2);
+    assert.match(await margin.innerText(), /Margen de ganancia del día/);
+    assert.match(await margin.innerText(), /0\.58/);
+    assert.equal(await $("#module-table tbody tr").count(), 1);
+    await $("#report-day").selectOption("");
+    assert.match(await margin.innerText(), /Margen de ganancia del periodo/);
     assert.match(await $("#module-table tbody").innerText(), /2\.50/);
     assert.doesNotMatch(
-      await $("#module-metrics").innerText(),
+      await $("#module-metrics .metric").first().innerText(),
       /-20\.50|0\.58/,
     );
     assert.deepEqual(errors, []);

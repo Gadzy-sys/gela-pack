@@ -43,3 +43,16 @@ export function summarize(purchases, sales, range) {
   }
   return [...days.values()].sort((a, b) => b.date.localeCompare(a.date));
 }
+
+export function salesMargin(sales, { start, end }) {
+  let margin = new D(0);
+  for (const sale of sales) {
+    if (sale.reversal || sale.date < start || sale.date > end) continue;
+    for (const item of sale.items) {
+      if (item.cost == null || item.price == null) return null;
+      const unitMargin = new D(item.price).minus(item.cost);
+      margin = margin.plus(unitMargin.times(item.qty));
+    }
+  }
+  return margin.toDecimalPlaces(2).toNumber();
+}
