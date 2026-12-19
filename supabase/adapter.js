@@ -105,7 +105,7 @@ export function createGelaData(client) {
         list("gp_categories"),
         list("gp_suppliers"),
         ...["gp_purchases", "gp_sales", "gp_sale_items", "gp_movements"].map(
-          (t) => list(t, true),
+          (t) => list(t, t !== "gp_sale_items"),
         ),
         (async () => {
           const rows = [];
@@ -186,12 +186,13 @@ export function createGelaData(client) {
           id: code("V", x.id),
           client: x.client,
           items: (bySale.get(x.id) || []).map((y) => ({
+            id: y.id,
             product: eq(y.product_id),
             name: y.product_name,
             qty: eq(y.quantity),
             price: eq(y.price),
             pack: y.pack_at_sale ?? null,
-            cost: y.cost_text ?? eq(y.cost_at_sale),
+            cost: y.cost_text ?? y.cost_at_sale ?? null,
           })),
           total: eq(x.total),
           charged: eq(x.charged),
@@ -212,6 +213,14 @@ export function createGelaData(client) {
         })),
       };
     },
+    correctCost: (p_product, p_sale_item, p_previous, p_cost, p_reason) =>
+      rpc("gp_correct_cost", {
+        p_product,
+        p_sale_item,
+        p_previous,
+        p_cost,
+        p_reason,
+      }),
     category: (p_name, p_id = null, p_remove = false, p_target = null) =>
       rpc("gp_category_change", { p_name, p_id, p_remove, p_target }),
     action: (

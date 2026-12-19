@@ -369,6 +369,17 @@ export async function connect(ui, createGelaData, createClient) {
             requestId,
           );
           break;
+        case "correct-cost": {
+          const { productId, item, previous } = ui.costCorrection;
+          await db.correctCost(
+            productId,
+            item,
+            previous,
+            val("corrected-cost"),
+            val("correction-reason"),
+          );
+          break;
+        }
         case "cost":
           await db.action(
             num("cost-product"),

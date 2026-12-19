@@ -24,6 +24,9 @@ try {
       stock: 9,
       active: true,
     };
+    const date = new Date().toLocaleDateString("en-CA", {
+      timeZone: "America/Lima",
+    });
     const mock = {
       token: {
         access_token: "local",
@@ -56,12 +59,12 @@ try {
           product_id: 2,
           sale_id: 1,
           quantity: 1,
-          cost_at_sale: 1,
-          price: 4,
+          cost_at_sale: 23,
+          price: 2.5,
           product_name: "Vendido",
         },
       ],
-      gp_sales: [{ id: 1, total: 4, charged: 4, operation_date: "2026-01-01" }],
+      gp_sales: [{ id: 1, total: 2.5, charged: 2.5, operation_date: date }],
       gp_suppliers: [{ id: 1, name: "Proveedor" }],
     };
     await page.route("**/*", async (route) => {
@@ -72,6 +75,12 @@ try {
       const key = url.pathname.split("/").pop();
       if (req.method() === "POST" && key !== "token")
         calls[key] = req.postDataJSON();
+      if (key === "gp_correct_cost") {
+        const payload = req.postDataJSON();
+        if (payload.p_sale_item)
+          mock.gp_sale_items[0].cost_at_sale = payload.p_cost;
+        else mock.gp_products[1].cost = payload.p_cost;
+      }
       return route.fulfill({
         json: mock[key] ?? [],
         headers: {
@@ -81,7 +90,15 @@ try {
       });
     });
     const $ = (s) => page.locator(s);
-    const click = async (s) => $(s).click();
+    const click = async (s) => {
+      await $(s).click();
+      if (s.startsWith("[data-page="))
+        await page.waitForFunction(
+          (selector) =>
+            document.querySelector(selector).classList.contains("active"),
+          s,
+        );
+    };
     const fit = async () =>
       assert.ok(
         await page.evaluate(() =>
@@ -163,6 +180,31 @@ try {
     await click('[data-tab="average"]');
     assert.match(await row.innerText(), /-820.00 %/);
     assert.match(await $("#module-metrics").innerText(), /233\.10/);
+
+    await click('[data-page="reportes"]');
+    await $("#module-table tbody tr").first().waitFor();
+    assert.match(await $("#module-table tbody").innerText(), /-20\.50/);
+    await click('[data-page="ventas"]');
+    await click("#module-table tbody button");
+    await click('[data-correct-item="1"]');
+    await $("#corrected-cost").fill("1.916667");
+    await $("#correction-reason").fill(
+      "Costo de una plancha entre sus 12 paquetes",
+    );
+    await click("#save-dialog");
+    await $("#dialog").waitFor({ state: "hidden" });
+    assert.equal(calls.gp_correct_cost.p_sale_item, 1);
+    assert.equal(calls.gp_correct_cost.p_previous, 23);
+    await click('[data-page="reportes"]');
+    assert.match(await $("#module-table tbody").innerText(), /0\.58/);
+    await click('[data-page="costos"]');
+    await $("#module-table tbody tr").nth(1).locator("button").click();
+    await click("#correct-average");
+    await $("#corrected-cost").fill("1.916667");
+    await $("#correction-reason").fill("Costo promedio comprobado");
+    await click("#save-dialog");
+    await $("#dialog").waitFor({ state: "hidden" });
+    assert.equal(calls.gp_correct_cost.p_sale_item, null);
     assert.deepEqual(errors, []);
     console.log(
       width +

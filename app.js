@@ -7,6 +7,35 @@ import {
 import Decimal from "decimal.js";
 import { grossProfit } from "./reports.js";
 let profile = null;
+let costCorrection;
+function correctCost(productId, item, name, previous) {
+  costCorrection = { productId, item, previous };
+  openForm(
+    "correct-cost",
+    item == null ? "Corregir promedio actual" : "Corregir costo de la venta",
+    detailRow("Producto", name) +
+      detailRow("Costo registrado por paquete", money(previous)) +
+      input(
+        "corrected-cost",
+        "Costo correcto por paquete (S/)",
+        "number",
+        'min="0" step="0.000001" required',
+      ) +
+      input(
+        "correction-reason",
+        "Motivo o referencia del comprobante",
+        "text",
+        'maxlength="500" required',
+      ) +
+      '<p class="hint">' +
+      (item == null
+        ? "Aplica al inventario actual y a las próximas ventas."
+        : "Recalcula la ganancia de esta venta con el costo unitario verificado.") +
+      "</p>" +
+      error,
+    "Guardar corrección",
+  );
+}
 function permissions(next) {
   profile = next;
   const seller = profile?.role === "seller";
@@ -1251,6 +1280,7 @@ function renderTable() {
       "Descuentos",
       "Compras",
       "Paquetes vendidos",
+      "Costo vendido",
       "Ganancia bruta",
     ];
     rows = periodReport()
@@ -1261,6 +1291,7 @@ function renderTable() {
         money(d.discount),
         money(d.spent),
         String(d.qty),
+        Number.isFinite(d.cost) ? money(d.cost) : "Sin costo histórico",
         profitText(grossProfit([d])),
       ]);
   }
@@ -1728,9 +1759,16 @@ function costForm(id) {
           "Ganancia según promedio",
           "S/ " + average.profit + " · " + average.margin,
         ) +
+        (x.stock > 0
+          ? '<button type="button" class="secondary" id="correct-average">Corregir promedio actual</button>'
+          : "") +
         (check
           ? '<p class="sheet-alert">El promedio de un paquete coincide con el costo de toda la plancha. Revisa el costo inicial y las compras antes de fijar el precio. Cambiar el precio no corrige el promedio.</p>'
           : "");
+      const correctionButton = $("#correct-average");
+      if (correctionButton)
+        correctionButton.onclick = () =>
+          correctCost(x.id, null, x.name, x.cost);
     }
     $("#price-alert").hidden =
       !p.value ||
@@ -1793,14 +1831,21 @@ function saleDetail(x) {
       detailRow("Fecha", dateText(x.date)) +
       '<div class="form-section">' +
       x.items
-        .map((y) =>
-          detailRow(
-            y.name +
-              " × " +
-              y.qty +
-              (y.pack ? " (" + y.pack + " uds./paq.)" : ""),
-            money(y.qty * y.price),
-          ),
+        .map(
+          (y) =>
+            detailRow(
+              y.name +
+                " × " +
+                y.qty +
+                (y.pack ? " (" + y.pack + " uds./paq.)" : ""),
+              money(y.qty * y.price),
+            ) +
+            (!x.reversal && profile?.role === "admin" && y.cost != null
+              ? detailRow("Costo guardado por paquete", money(y.cost)) +
+                '<button type="button" class="table-link" data-correct-item="' +
+                esc(y.id) +
+                '">Corregir costo de esta línea</button>'
+              : ""),
         )
         .join("") +
       "</div>" +
@@ -1820,6 +1865,13 @@ function saleDetail(x) {
     true,
   );
   if (!x.reversal) $("#reverse").onclick = () => reverseSale(x);
+  for (const button of fields.querySelectorAll("[data-correct-item]")) {
+    const item = x.items.find(
+      (line) => String(line.id) === button.dataset.correctItem,
+    );
+    button.onclick = () =>
+      correctCost(item.product, item.id, item.name, item.cost);
+  }
 }
 function purchaseDetail(x) {
   openForm(
@@ -1936,6 +1988,9 @@ connect(
     },
     set lines(v) {
       lines = v;
+    },
+    get costCorrection() {
+      return costCorrection;
     },
     get editTarget() {
       return editTarget;

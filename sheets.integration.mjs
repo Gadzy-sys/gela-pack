@@ -315,6 +315,86 @@ test("005 en una copia local de la base de ensayo anterior", async (t) => {
         );
       },
     );
+
+    await t.test(
+      "Corrección auditada de costos de inventario y venta",
+      async () => {
+        await run("reset role");
+        await run(readFileSync("supabase/006.sql", "utf8"));
+        await as(owner);
+        const created = await one(
+          "select gp_sheet_product(null," +
+            d +
+            ",'Auditoría',12,23,10,0,2.50,null) id",
+        );
+        const p = created.id;
+        await run(
+          "select gp_correct_cost(" +
+            p +
+            ",null,1.916667,23,'Simular registro en unidad incorrecta')",
+        );
+        const sale = await one(
+          `select gp_register_sale(null,'Yape',2.5,2.5,'${JSON.stringify([{ product_id: p, quantity: 1 }])}',gen_random_uuid()) id`,
+        );
+        const item = await one(
+          "select id, cost_at_sale from gp_sale_items where sale_id=" + sale.id,
+        );
+        assert.equal(item.cost_at_sale, "23.000000");
+        const correction =
+          "select gp_correct_cost(" +
+          p +
+          "," +
+          item.id +
+          ",23,1.916667,'Plancha 23 entre 12 paquetes')";
+        await as(seller);
+        await assert.rejects(run(correction), /Solo administradores/);
+        assert.deepEqual(await run("select * from gp_cost_corrections"), []);
+        await as(owner);
+        await assert.rejects(
+          run("select gp_correct_cost(" + p + ",null,23,'NaN','Prueba')"),
+          /costo unitario/,
+        );
+        await run(
+          "select gp_correct_cost(" +
+            p +
+            ",null,23,1.916667,'Costo de inventario')",
+        );
+        assert.equal(
+          (
+            await one(
+              "select cost_at_sale from gp_sale_items where id=" + item.id,
+            )
+          ).cost_at_sale,
+          "23.000000",
+        );
+        await run(correction);
+        await assert.rejects(run(correction), /costo cambió/);
+        assert.deepEqual(
+          await one(
+            "select charged, price, quantity, round(charged-i.cost_at_sale*i.quantity,2) profit from gp_sales s join gp_sale_items i on i.sale_id=s.id where s.id=" +
+              sale.id,
+          ),
+          { charged: "2.50", price: "2.50", quantity: 1, profit: "0.58" },
+        );
+        assert.equal(
+          (
+            await one(
+              "select previous_cost from gp_cost_corrections where sale_item_id=" +
+                item.id,
+            )
+          ).previous_cost,
+          "23.000000",
+        );
+        await run(
+          "select gp_reverse(" + sale.id + ",'Devolución','Caso de ensayo')",
+        );
+        assert.deepEqual(
+          await one("select stock,cost from gp_products where id=" + p),
+          { stock: 10, cost: "1.916667" },
+        );
+        await assert.rejects(run(correction), /anulada o devuelta/);
+      },
+    );
   } finally {
     await Promise.all([a.end(), b.end()]);
   }
