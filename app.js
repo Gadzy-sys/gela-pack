@@ -722,7 +722,7 @@ $("#report-day").onchange = (event) => {
 function reportMetrics() {
   const range = selectedReportDates();
   const rows = summarize(purchases, sales, range);
-  const margin = salesMargin(sales, range);
+  const margin = salesMargin(sales, products, range);
   return [
     [
       "Total cobrado por ventas",
@@ -740,9 +740,9 @@ function reportMetrics() {
       reportDay
         ? "Margen de ganancia del día"
         : "Margen de ganancia del periodo",
-      Number.isFinite(margin) ? money(margin) : "Falta el costo de una venta",
+      Number.isFinite(margin) ? money(margin) : "Falta el costo por plancha",
       "wallet",
-      "Por producto vendido · Antes de descuentos",
+      "Con costo de plancha actual y descuentos aplicados",
     ],
   ];
 }

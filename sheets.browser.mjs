@@ -64,7 +64,7 @@ try {
           product_name: "Vendido",
         },
       ],
-      gp_sales: [{ id: 1, total: 2.5, charged: 2.5, operation_date: date }],
+      gp_sales: [{ id: 1, total: 2.5, charged: 2.4, operation_date: date }],
       gp_suppliers: [{ id: 1, name: "Proveedor" }],
     };
     await page.route("**/*", async (route) => {
@@ -184,7 +184,11 @@ try {
     await click('[data-page="reportes"]');
     assert.equal(await $("#module-list").isVisible(), true);
     assert.equal(await $("#module-metrics .metric").count(), 3);
-    assert.match(await $("#module-metrics").innerText(), /2\.50/);
+    assert.match(
+      await $("#module-metrics .metric").nth(2).innerText(),
+      /0\.48/,
+    );
+    assert.match(await $("#module-metrics").innerText(), /2\.40/);
     await click("#module-action");
     const dateField = $("#r-start");
     const first = await dateField.inputValue();
@@ -212,7 +216,7 @@ try {
     assert.equal(calls.gp_correct_cost.p_sale_item, 1);
     assert.equal(calls.gp_correct_cost.p_previous, 23);
     await click('[data-page="reportes"]');
-    assert.match(await $("#module-metrics").innerText(), /2\.50/);
+    assert.match(await $("#module-metrics").innerText(), /2\.40/);
     assert.equal(await $("#module-list").isVisible(), true);
     await click('[data-page="costos"]');
     await $("#module-table tbody tr").nth(1).locator("button").click();
@@ -227,14 +231,14 @@ try {
     await $("#report-day").selectOption(date);
     const margin = $("#module-metrics .metric").nth(2);
     assert.match(await margin.innerText(), /Margen de ganancia del día/);
-    assert.match(await margin.innerText(), /0\.58/);
+    assert.match(await margin.innerText(), /0\.48/);
     assert.equal(await $("#module-table tbody tr").count(), 1);
     await $("#report-day").selectOption("");
     assert.match(await margin.innerText(), /Margen de ganancia del periodo/);
-    assert.match(await $("#module-table tbody").innerText(), /2\.50/);
+    assert.match(await $("#module-table tbody").innerText(), /2\.40/);
     assert.doesNotMatch(
       await $("#module-metrics .metric").first().innerText(),
-      /-20\.50|0\.58/,
+      /-20\.50|0\.48/,
     );
     assert.deepEqual(errors, []);
     console.log(

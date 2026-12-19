@@ -1,4 +1,5 @@
 import Decimal from "decimal.js";
+import { reference } from "./sheets.js";
 const D = Decimal.clone({ precision: 40 });
 export function grossProfit(rows) {
   return rows
@@ -44,15 +45,31 @@ export function summarize(purchases, sales, range) {
   return [...days.values()].sort((a, b) => b.date.localeCompare(a.date));
 }
 
-export function salesMargin(sales, { start, end }) {
+export function salesMargin(sales, products, { start, end }) {
+  const productsById = new Map(
+    products.map((product) => [product.id, product]),
+  );
+  const unitCosts = new Map();
   let margin = new D(0);
+
   for (const sale of sales) {
     if (sale.reversal || sale.date < start || sale.date > end) continue;
+    let saleMargin = new D(sale.charged);
     for (const item of sale.items) {
-      if (item.cost == null || item.price == null) return null;
-      const unitMargin = new D(item.price).minus(item.cost);
-      margin = margin.plus(unitMargin.times(item.qty));
+      if (!unitCosts.has(item.product)) {
+        const product = productsById.get(item.product);
+        if (!product?.packages || product.sheet == null) return null;
+        unitCosts.set(
+          item.product,
+          reference(product.packages, product.sheet, 0).cost,
+        );
+      }
+      saleMargin = saleMargin.minus(
+        new D(unitCosts.get(item.product)).times(item.qty),
+      );
     }
+    margin = margin.plus(saleMargin);
   }
+
   return margin.toDecimalPlaces(2).toNumber();
 }

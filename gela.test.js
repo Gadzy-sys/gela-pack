@@ -289,34 +289,35 @@ test("Redondeo final de utilidades positivas y negativas", () => {
   );
 });
 
-test("Reportes calcula el margen por producto y por día", () => {
+test("Reportes suma la ganancia por venta después del descuento", () => {
   const date = "2026-12-19";
+  const products = [
+    { id: 1, sheet: 23, packages: 12 },
+    { id: 2, sheet: 24, packages: 12 },
+  ];
   const sale = {
     date,
     total: 12.5,
-    charged: 10.5,
+    charged: 11.5,
     items: [
-      { qty: 3, price: "2.50", cost: "1.916667" },
-      { qty: 2, price: "2.50", cost: "2.00" },
+      { product: 1, qty: 3, price: 2.5, cost: 23 },
+      { product: 2, qty: 2, price: 2.5, cost: 24 },
     ],
   };
   const range = { start: date, end: date };
+  assert.equal(salesMargin([sale], products, range), 1.75);
   assert.equal(
-    salesMargin(
-      [sale, { ...sale, reversal: {} }, { ...sale, date: "2026-12-18" }],
-      range,
-    ),
+    salesMargin([{ ...sale, charged: 12.5 }], products, range),
     2.75,
   );
   assert.equal(
-    salesMargin([{ ...sale, items: [{ qty: 1, price: 1, cost: 2 }] }], range),
-    -1,
-  );
-  assert.equal(
     salesMargin(
-      [{ ...sale, items: [{ qty: 1, price: 1, cost: null }] }],
+      [sale, sale, { ...sale, reversal: {} }, { ...sale, date: "2026-12-18" }],
+      products,
       range,
     ),
-    null,
+    3.5,
   );
+  assert.equal(salesMargin([sale], products.slice(0, 1), range), null);
+  assert.equal(salesMargin([], products, range), 0);
 });
