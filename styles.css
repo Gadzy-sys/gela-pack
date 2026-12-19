@@ -76,6 +76,3 @@ dialog{max-height:90dvh}
 .connection-gate .brand-mark img{width:106px;left:-25px;top:-14px}
 @media(max-width:420px){.connection-gate .brand-mark{width:40px;height:39px}.connection-gate .brand-mark img{width:76px;left:-18px;top:-10px}.connection-gate h1 .brand-name{width:calc(100% - 50px)}}
 @media(max-width:690px){.brand-name{width:clamp(133px,calc(100vw - 190px),190px)}.topbar-inner{grid-template-columns:auto 1fr}}
-
-#module-metrics:has(.metric:only-child){grid-template-columns:minmax(0,1fr)}
-#module-metrics .metric:only-child strong{white-space:normal;overflow-wrap:anywhere}

@@ -5,7 +5,6 @@ import {
   sheetValue,
 } from "./sheets.js";
 import Decimal from "decimal.js";
-import { grossProfit } from "./reports.js";
 let profile = null;
 let costCorrection;
 function correctCost(productId, item, name, previous) {
@@ -613,7 +612,7 @@ const modules = {
   },
   reportes: {
     title: "Reportes",
-    desc: "Consulta cuánto ganaste con los productos vendidos.",
+    desc: "Consulta el total cobrado por tus ventas en el periodo.",
     action: "Configurar reporte",
     table: "Resumen por periodo",
   },
@@ -689,15 +688,15 @@ function reportDates() {
   return reportRange || { start: end.slice(0, 7) + "-01", end };
 }
 function reportMetrics() {
-  const range = reportDates();
-  const profit = grossProfit(summarize([], sales, range));
+  const rows = summarize(purchases, sales, reportDates());
   return [
     [
-      "Ganancia bruta de ventas",
-      Number.isFinite(profit) ? money(profit) : "Falta el costo de una venta",
-      "wallet",
-      dateText(range.start) + " – " + dateText(range.end),
+      "Total cobrado por ventas",
+      money(sum(rows, (row) => row.revenue)),
+      "cart",
+      sum(rows, (row) => row.qty) + " paquetes vendidos",
     ],
+    ["Compras", money(sum(rows, (row) => row.spent)), "bag", "En el periodo"],
   ];
 }
 const daily = () => {
@@ -1011,7 +1010,7 @@ function renderFilters() {
 }
 function renderTable() {
   sold = new Set(sales.flatMap((s) => s.items.map((i) => i.product)));
-  if (active === "inicio" || active === "reportes") return;
+  if (active === "inicio") return;
   if (active === "compras" && tab === "suppliers")
     $("#module-filters").hidden = true;
   let cols,
@@ -1222,6 +1221,25 @@ function renderTable() {
           basis?.margin ?? "—",
         ];
       });
+  } else if (active === "reportes") {
+    const range = reportDates();
+    heading = dateText(range.start) + " – " + dateText(range.end);
+    cols = [
+      "Fecha",
+      "Total cobrado",
+      "Descuentos",
+      "Compras",
+      "Paquetes vendidos",
+    ];
+    rows = summarize(purchases, sales, range)
+      .filter((row) => queryMatch([row.date, dateText(row.date)]))
+      .map((row) => [
+        dateText(row.date),
+        money(row.revenue),
+        money(row.discount),
+        money(row.spent),
+        String(row.qty),
+      ]);
   }
   $("#table-title").textContent = heading;
   pageTable(cols, rows);
@@ -1297,7 +1315,6 @@ function route() {
   tab = "main";
   $("#inicio").hidden = active !== "inicio";
   $("#module").hidden = active === "inicio";
-  $("#module-list").hidden = active === "reportes";
   document.querySelectorAll(".nav-link").forEach((a) => {
     let selected = a.dataset.page === active;
     a.classList.toggle("active", selected);
