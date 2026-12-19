@@ -172,7 +172,16 @@ test("Inicio, navegación y calculadora", async () => {
   ]) {
     location.hash = page;
     window.dispatchEvent(new window.Event("hashchange"));
-    assert.ok($("#module-table th"));
+    assert.equal($("#module-list").hidden, page === "reportes");
+    if (page === "reportes") {
+      assert.equal($("#module-metrics").children.length, 1);
+      assert.match(
+        $("#module-metrics").textContent,
+        /Ganancia bruta de ventas/,
+      );
+    } else {
+      assert.ok($("#module-table th"));
+    }
     if (page === "inventario") {
       $("#module-table button").click();
       assert.equal($("#p-name").value, "Vaso");

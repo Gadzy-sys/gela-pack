@@ -182,8 +182,21 @@ try {
     assert.match(await $("#module-metrics").innerText(), /233\.10/);
 
     await click('[data-page="reportes"]');
-    await $("#module-table tbody tr").first().waitFor();
-    assert.match(await $("#module-table tbody").innerText(), /-20\.50/);
+    assert.equal(await $("#module-list").isVisible(), false);
+    assert.equal(await $("#module-metrics .metric").count(), 1);
+    assert.match(await $("#module-metrics").innerText(), /-20\.50/);
+    await click("#module-action");
+    const dateField = $("#r-start");
+    const first = await dateField.inputValue();
+    await $("#r-end").fill(first);
+    await click("#save-dialog");
+    await $("#dialog").waitFor({ state: "hidden" });
+    if (first !== date)
+      assert.match(await $("#module-metrics strong").innerText(), /0\.00/);
+    await click("#module-action");
+    await $("#r-end").fill(date);
+    await click("#save-dialog");
+    await $("#dialog").waitFor({ state: "hidden" });
     await click('[data-page="ventas"]');
     await click("#module-table tbody button");
     await click('[data-correct-item="1"]');
@@ -196,7 +209,8 @@ try {
     assert.equal(calls.gp_correct_cost.p_sale_item, 1);
     assert.equal(calls.gp_correct_cost.p_previous, 23);
     await click('[data-page="reportes"]');
-    assert.match(await $("#module-table tbody").innerText(), /0\.58/);
+    assert.match(await $("#module-metrics").innerText(), /0\.58/);
+    assert.equal(await $("#module-list").isVisible(), false);
     await click('[data-page="costos"]');
     await $("#module-table tbody tr").nth(1).locator("button").click();
     await click("#correct-average");

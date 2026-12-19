@@ -483,35 +483,6 @@ function pageTable(cols, rows, page = 0) {
     b.disabled = disabled;
     bar.append(b);
   }
-  if (active === "reportes") {
-    const range = reportRange || {
-      start: today().slice(0, 7) + "-01",
-      end: today(),
-    };
-    const counts = new Map(
-      products.filter((p) => p.active).map((p) => [p.id, 0]),
-    );
-    for (const s of sales)
-      if (!s.reversal && s.date >= range.start && s.date <= range.end)
-        for (const i of s.items)
-          counts.set(i.product, (counts.get(i.product) || 0) + i.qty);
-    const sorted = [...counts].sort((a, b) => b[1] - a[1]);
-    const describe = (r) => product(r[0]).name + " (" + r[1] + " paq.)";
-    if (sorted.length)
-      bar.append(
-        "Mayor rotación · " +
-          describe(sorted[0]) +
-          " | Menor rotación · " +
-          describe(sorted.at(-1)),
-      );
-    bar.append(
-      " Stock bajo · " +
-        (products
-          .filter((p) => p.active && p.stock <= p.min)
-          .map((p) => p.name)
-          .join(", ") || "Ninguno"),
-    );
-  }
   button("Exportar CSV", () =>
     cols.at(-1) === "Acciones"
       ? downloadCsv(
@@ -642,7 +613,7 @@ const modules = {
   },
   reportes: {
     title: "Reportes",
-    desc: "Vista consolidada de los principales indicadores del negocio.",
+    desc: "Consulta cuánto ganaste con los productos vendidos.",
     action: "Configurar reporte",
     table: "Resumen por periodo",
   },
@@ -713,36 +684,19 @@ if (connectedPage) {
       0;
   document.querySelector(".section-title span").textContent = "Resumen diario";
 }
-function periodReport() {
-  return summarize(
-    purchases,
-    sales,
-    reportRange || { start: today().slice(0, 7) + "-01", end: today() },
-  );
-}
-function profitText(value) {
-  return Number.isFinite(value) ? money(round(value)) : "Sin costo histórico";
+function reportDates() {
+  const end = today();
+  return reportRange || { start: end.slice(0, 7) + "-01", end };
 }
 function reportMetrics() {
-  const rows = periodReport(),
-    revenue = sum(rows, (d) => d.revenue),
-    profit = grossProfit(rows);
+  const range = reportDates();
+  const profit = grossProfit(summarize([], sales, range));
   return [
     [
-      "Ventas cobradas",
-      money(revenue),
-      "cart",
-      sum(rows, (d) => d.qty) + " paquetes vendidos",
-    ],
-    ["Compras", money(sum(rows, (d) => d.spent)), "bag", "En el periodo"],
-    ["Ganancia bruta", profitText(profit), "wallet", "Después de descuentos"],
-    [
-      "Margen bruto",
-      revenue && Number.isFinite(profit)
-        ? ((profit / revenue) * 100).toFixed(2) + " %"
-        : "—",
-      "chart",
-      "Sobre ventas cobradas",
+      "Ganancia bruta de ventas",
+      Number.isFinite(profit) ? money(profit) : "Falta el costo de una venta",
+      "wallet",
+      dateText(range.start) + " – " + dateText(range.end),
     ],
   ];
 }
@@ -1057,7 +1011,7 @@ function renderFilters() {
 }
 function renderTable() {
   sold = new Set(sales.flatMap((s) => s.items.map((i) => i.product)));
-  if (active === "inicio") return;
+  if (active === "inicio" || active === "reportes") return;
   if (active === "compras" && tab === "suppliers")
     $("#module-filters").hidden = true;
   let cols,
@@ -1268,32 +1222,6 @@ function renderTable() {
           basis?.margin ?? "—",
         ];
       });
-  } else {
-    const range = reportRange || {
-      start: today().slice(0, 7) + "-01",
-      end: today(),
-    };
-    heading = dateText(range.start) + " – " + dateText(range.end);
-    cols = [
-      "Fecha",
-      "Cobrado",
-      "Descuentos",
-      "Compras",
-      "Paquetes vendidos",
-      "Costo vendido",
-      "Ganancia bruta",
-    ];
-    rows = periodReport()
-      .filter((d) => queryMatch([d.date, dateText(d.date)]))
-      .map((d) => [
-        dateText(d.date),
-        money(d.revenue),
-        money(d.discount),
-        money(d.spent),
-        String(d.qty),
-        Number.isFinite(d.cost) ? money(d.cost) : "Sin costo histórico",
-        profitText(grossProfit([d])),
-      ]);
   }
   $("#table-title").textContent = heading;
   pageTable(cols, rows);
@@ -1369,6 +1297,7 @@ function route() {
   tab = "main";
   $("#inicio").hidden = active !== "inicio";
   $("#module").hidden = active === "inicio";
+  $("#module-list").hidden = active === "reportes";
   document.querySelectorAll(".nav-link").forEach((a) => {
     let selected = a.dataset.page === active;
     a.classList.toggle("active", selected);
@@ -1800,15 +1729,13 @@ function reportForm() {
       "r-start",
       "Desde",
       "date",
-      'required value="' +
-        (reportRange?.start || today().slice(0, 7) + "-01") +
-        '"',
+      'required value="' + reportDates().start + '"',
     ) +
       input(
         "r-end",
         "Hasta",
         "date",
-        'required value="' + (reportRange?.end || today()) + '"',
+        'required value="' + reportDates().end + '"',
       ) +
       error,
     "Aplicar",
